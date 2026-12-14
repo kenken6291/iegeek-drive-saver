@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>取扱説明書｜ieGeek録画ドライブ保存</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#e2e8f0;--sub:#94a3b8;
+    --accent:#22d3ee;--ok:#4ade80;--ng:#f87171;--warn:#fbbf24;--in:#0b1222}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:64px}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:16px;line-height:1.8;
+    padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
+  header{padding:18px 16px 6px;max-width:760px;margin:0 auto}
+  header a.back{font-size:14px;color:var(--accent);text-decoration:none}
+  h1{font-size:22px;margin:6px 0 0}
+  header p{margin:2px 0 0;color:var(--sub);font-size:13px}
+  nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  nav .in{max-width:760px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
+  nav .in::-webkit-scrollbar{display:none}
+  nav a{flex:none;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);
+    color:var(--sub);text-decoration:none;white-space:nowrap}
+  nav a:hover{border-color:var(--accent);color:var(--accent)}
+  main{max-width:760px;margin:0 auto;padding:0 16px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 10px;margin:16px 0}
+  h2{font-size:19px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  h2 .no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;
+    background:var(--accent);color:#04202a;font-size:15px;flex:none}
+  h3{font-size:16px;margin:18px 0 6px;color:var(--accent)}
+  p{margin:6px 0 10px}
+  ol,ul{padding-left:22px;margin:6px 0 12px}
+  li{margin:3px 0}
+  b{color:#fff}
+  a{color:var(--accent)}
+  code{background:var(--in);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:14px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
+  pre{background:var(--in);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;
+    font-size:13px;line-height:1.6;margin:8px 0 12px}
+  pre code{background:none;border:0;padding:0}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 14px}
+  th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+  th{color:var(--sub);font-weight:600;font-size:13px}
+  .note{border-left:4px solid var(--warn);background:rgba(251,191,36,.08);padding:8px 12px;border-radius:0 8px 8px 0;
+    margin:10px 0 14px;font-size:14px}
+  .tip{border-left:4px solid var(--ok);background:rgba(74,222,128,.08);padding:8px 12px;border-radius:0 8px 8px 0;
+    margin:10px 0 14px;font-size:14px}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 14px;font-size:14px}
+  .flow span{background:var(--in);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+  .flow i{color:var(--sub);font-style:normal}
+  .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0 12px}
+  .way{background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px}
+  .way strong{display:block;font-size:15px}
+  .way small{color:var(--sub);font-size:12px;line-height:1.5;display:block;margin-top:4px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+  .faq dt{font-weight:700;margin-top:12px}
+  .faq dt::before{content:"Q. ";color:var(--accent)}
+  .faq dd{margin:4px 0 0 0;color:var(--text);font-size:15px}
+  .faq dd::before{content:"A. ";color:var(--ok);font-weight:700}
+  .admin{border-color:#475569;background:#172033}
+  footer{max-width:760px;margin:20px auto 0;padding:0 16px;color:var(--sub);font-size:12px;text-align:center}
+  .totop{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:44px;height:44px;border-radius:50%;
+    background:var(--accent);color:#04202a;display:flex;align-items:center;justify-content:center;text-decoration:none;
+    font-size:20px;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+  @media print{
+    :root{--bg:#fff;--card:#fff;--line:#ccc;--text:#111;--sub:#555;--in:#f4f4f5;--accent:#0e7490}
+    nav,.totop,header a.back{display:none}
+    section{break-inside:avoid-page}
+    b{color:#000}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="./">‹ アプリに戻る</a>
+  <h1>📖 取扱説明書</h1>
+  <p>ieGeek録画ドライブ保存（v3）｜ieGeekカメラの録画をGoogleドライブに集めて、カレンダーで見返すツール</p>
+</header>
+
+<nav><div class="in">
+  <a href="#s1">できること</a><a href="#s2">はじめに</a><a href="#s3">カレンダー</a>
+  <a href="#s4">スマホから保存</a><a href="#s5">自動取り込み</a><a href="#s6">SDカード</a>
+  <a href="#s7">常時録画</a><a href="#s8">容量と削除</a><a href="#s9">困ったとき</a><a href="#s10">管理者向け</a>
+</div></nav>
+
+<main>
+
+<!-- 1 -->
+<section id="s1">
+  <h2><span class="no">1</span>このツールでできること</h2>
+  <p>ieGeekカメラの映像を、4つの方法でGoogleドライブに集めます。集めた映像は<b>カレンダー</b>で日付ごとに見返せます。</p>
+  <div class="ways">
+    <div class="way"><strong><span class="dot" style="background:#22d3ee"></span>スマホから保存</strong>
+      <small>アプリで録画した動画を選んで保存（手動）</small></div>
+    <div class="way"><strong><span class="dot" style="background:#22d3ee"></span>自動取り込み</strong>
+      <small>同期アプリでスマホの録画を自動でドライブへ</small></div>
+    <div class="way"><strong><span class="dot" style="background:#fbbf24"></span>SDカード</strong>
+      <small>カメラのSDカードの中身をまとめてコピー</small></div>
+    <div class="way"><strong><span class="dot" style="background:#4ade80"></span>常時録画</strong>
+      <small>家のPCが24時間録画して自動保存（対応カメラのみ）</small></div>
+  </div>
+  <p>ドライブの中はこのように整理されます。</p>
+<table>
+    <tr><th>ドライブのフォルダ</th><th>入るもの</th></tr>
+    <tr><td><code>ieGeekCam録画/2026-12-15/</code></td><td>スマホから保存・自動取り込み</td></tr>
+    <tr><td><code>ieGeekCam録画/_取り込み/</code></td><td>同期アプリの送り先（自動で空になる）</td></tr>
+    <tr><td><code>ieGeekCam録画/SDカード/日付/</code></td><td>SDカードのコピー</td></tr>
+    <tr><td><code>ieGeekCam録画/常時録画_玄関/日付/</code></td><td>PCの常時録画</td></tr>
+  </table>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+  <h2><span class="no">2</span>はじめに（接続）</h2>
+  <ol>
+    <li>アプリのページを開きます：<code>kenken6291.github.io/iegeek-drive-saver/</code></li>
+    <li>「GASのウェブアプリURL」は最初から入っています。</li>
+    <li><b>PIN</b>（6桁の数字）を入れて「接続する」を押します。</li>
+  </ol>
+  <div class="tip">スマホのブラウザで「ホーム画面に追加」しておくと、アプリのようにすぐ開けます。</div>
+  <div class="note">PINを5回続けて間違えると、15分間ロックされます。PINは人に見せないでください。</div>
+  <p>接続を終えるときは「保存する」タブの一番下にある「接続を解除」を押します。ブラウザを閉じても自動で解除されます。</p>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+  <h2><span class="no">3</span>カレンダーで見返す</h2>
+  <h3>月の表示</h3>
+  <ul>
+    <li>録画のある日は<b>明るく</b>表示され、下に色の点が付きます。</li>
+    <li>点の色は保存元です：<span class="dot" style="background:#22d3ee"></span>スマホ保存 <span class="dot" style="background:#4ade80"></span>常時録画 <span class="dot" style="background:#fbbf24"></span>SDカード</li>
+    <li>上の「‹」「›」で前後の月に移動します。</li>
+  </ul>
+  <h3>日付を押すと</h3>
+  <ul>
+    <li><b>24時間タイムライン</b>が保存元ごとに表示されます。色の帯が録画のある時間です。</li>
+    <li>帯を押すと、その動画がすぐ再生されます。</li>
+    <li>下の一覧からも再生できます。常時録画は件数が多いため、ふだんは一覧に出ません。「常時録画も一覧に表示」で出せます。</li>
+  </ul>
+  <h3>再生画面</h3>
+  <ul>
+    <li>「‹ 前」「次 ›」で隣の動画に移れます（PCでは ← → キーでも可）。</li>
+    <li>「ドライブで開く」でGoogleドライブの画面を開けます。ダウンロードや共有はそちらで行います。</li>
+  </ul>
+  <div class="note">再生には、<b>ドライブの持ち主のGoogleアカウントでログインしたブラウザ</b>が必要です。再生画面に「アクセス権が必要」と出たら、そのブラウザでGoogleにログインしてください。</div>
+  <div class="tip">保存した直後の動画がカレンダーに出ないときは、1〜2分待って月を切り替えてください。</div>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+  <h2><span class="no">4</span>スマホの録画を保存する（手動）</h2>
+  <h3>ieGeek Camアプリで録画する</h3>
+  <ol>
+    <li>ieGeek Camでカメラのライブ画面を開きます。</li>
+    <li>下のボタンの<b>「録画」</b>を押すと録画が始まり、もう一度押すと止まってスマホに保存されます。</li>
+    <li>SDカードの映像を残したいときは、<b>「SDカード」</b>で再生しながら「録画」を押します。</li>
+  </ol>
+  <h3>ドライブに保存する</h3>
+  <ol>
+    <li>このアプリの<b>「⬆️ 保存する」</b>タブを開きます。</li>
+    <li><b>「＋ 動画を選ぶ」</b>を押し、ギャラリーから動画を選びます（複数選べます）。</li>
+    <li><b>「ドライブに保存する」</b>を押します。</li>
+    <li>全部に「✅ 保存しました」と出たら完了です。</li>
+  </ol>
+  <div class="note">保存中は画面を消したり、ほかのアプリに切り替えたりしないでください。途中で止まったときは、もう一度「ドライブに保存する」を押すと失敗した分だけ送り直します。</div>
+  <div class="tip">一度保存した動画をもう一度選んでも、自動で飛ばします（同じスマホ・同じブラウザの場合）。</div>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+  <h2><span class="no">5</span>スマホから自動で取り込む</h2>
+  <p>アプリで録画するだけで、ドライブへの保存とカレンダーへの表示が自動で行われるようにします。</p>
+  <div class="flow"><span>ieGeek Camで録画</span><i>→</i><span>スマホの録画フォルダ</span><i>→</i>
+    <span>同期アプリ</span><i>→</i><span>ドライブの「_取り込み」</span><i>→</i><span>5分以内に日付フォルダへ</span><i>→</i><span>カレンダー</span></div>
+  <h3>設定のしかた（最初に1回）</h3>
+  <ol>
+    <li>ieGeek Camで試しに1本録画します。</li>
+    <li>スマホの「ファイル」アプリ →「最近」でその動画を長押し →「詳細」で<b>保存場所（フォルダ）</b>を確認します。DCIM や Movies の下のことが多いです。</li>
+    <li>Playストアから同期アプリを入れます（例：<b>Autosync for Google Drive</b>、<b>FolderSync</b>）。</li>
+    <li>同期アプリで、次のように設定します。
+      <table>
+        <tr><th>項目</th><th>設定</th></tr>
+        <tr><td>スマホ側のフォルダ</td><td>手順2で確認したフォルダ</td></tr>
+        <tr><td>ドライブ側のフォルダ</td><td><code>ieGeekCam録画/_取り込み</code></td></tr>
+        <tr><td>同期の方式</td><td><b>アップロードのみ</b>（スマホから消したくなければ「元を削除しない」）</td></tr>
+        <tr><td>通信</td><td>Wi-Fiのときだけにすると通信量を節約できます</td></tr>
+      </table>
+    </li>
+    <li>もう一度録画し、5〜10分後にカレンダーに出れば設定完了です。</li>
+  </ol>
+  <div class="note">アプリの「録画」ボタンを押す操作だけは手動です。カメラが動きを検知したときの映像まで自動で残したい場合は「<a href="#s7">7. 常時録画</a>」を使ってください。</div>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+  <h2><span class="no">6</span>SDカードの中身をコピーする</h2>
+  <p>カメラに入っているSDカードの録画を、ドライブの <code>SDカード/日付/</code> にまとめてコピーします。一度コピーしたものは次回から自動で飛ばすので、何度行っても重複しません。</p>
+  <h3>準備</h3>
+  <ol>
+    <li>カメラの電源を切ってからSDカードを抜きます。</li>
+    <li>PCのカードリーダーに挿します。</li>
+  </ol>
+  <h3>方法A：画面から（手軽）</h3>
+  <ol>
+    <li>PCのChrome / Edgeでこのアプリを開き、「⬆️ 保存する」タブへ。</li>
+    <li><b>「💾 SDカード」</b>を押し、SDカード（例：Eドライブ）を選んで「アップロード」を押します。</li>
+    <li>動画だけが一覧に入るので「ドライブに保存する」を押します。</li>
+  </ol>
+  <h3>方法B：PCのプログラムで（大量のとき・おすすめ）</h3>
+  <p><code>sdcopy.py</code> を使います。<code>.264</code> などの再生しにくい形式も、MP4に変換してから送ります。</p>
+<pre><code>python sdcopy.py E:\ --list        ← まず中身を確認
+python sdcopy.py E:\               ← ドライブへコピー
+python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
+  <ul>
+    <li>途中で止めても（Ctrl+C）、次回は続きからコピーします。</li>
+    <li>撮影日時は、フォルダ名やファイル名から自動で判断します。</li>
+  </ul>
+  <div class="note">終わったらSDカードをカメラに戻し、電源を入れてください。カードの中身は消しません。</div>
+</section>
+
+<!-- 7 -->
+<section id="s7">
+  <h2><span class="no">7</span>PCで24時間録画する（常時録画）</h2>
+  <p>家のPCがカメラの映像を受け取り続け、10分ごとの動画をドライブへ自動で送ります。<b>RTSPに対応したカメラ</b>だけで使えます（バッテリー式は非対応が多いです）。</p>
+  <div class="flow"><span>ieGeekカメラ</span><i>→ 家のWi-Fi →</i><span>PC（recorder.py）</span><i>→</i><span>ドライブ「常時録画_○○」</span></div>
+  <h3>対応しているか調べる</h3>
+<pre><code>python probe.py 192.168.1.50</code></pre>
+  <p>「✔ 成功」と出たら対応しています。表示されたURLを控えます（<code>/11</code> 高画質、<code>/12</code> 低画質）。「RTSPポートが開いていません」と出たら非対応です。</p>
+  <h3>設定（config.json）</h3>
+  <table>
+    <tr><th>項目</th><th>意味</th></tr>
+    <tr><td><code>camera_name</code></td><td>カメラの名前（例：玄関）</td></tr>
+    <tr><td><code>rtsp_url</code></td><td>probe.pyで見つけたURL</td></tr>
+    <tr><td><code>gas_url</code> / <code>pin</code></td><td>GASのURLとPIN（URLは入力済み）</td></tr>
+    <tr><td><code>segment_minutes</code></td><td>何分ごとに区切るか（既定10）</td></tr>
+    <tr><td><code>drive_subfolder</code></td><td>ドライブのフォルダ名（例：常時録画_玄関）※「常時録画」で始めると自動削除の対象になります</td></tr>
+    <tr><td><code>record_audio</code></td><td>音声も録るか（true / false）</td></tr>
+    <tr><td><code>max_local_gb</code></td><td>送れずにPCにたまったときの上限（GB）</td></tr>
+  </table>
+  <h3>起動</h3>
+  <ul>
+    <li>Windows：<code>start_recorder.bat</code> をダブルクリック。止めるときは窓を閉じます。</li>
+    <li>電源を入れたら自動で始めたいとき：<code>Win + R</code> →「<code>shell:startup</code>」→ 開いたフォルダに bat の<b>ショートカット</b>を置きます。</li>
+    <li>PCは<b>スリープしない設定</b>にしてください（設定 → システム → 電源）。</li>
+  </ul>
+  <div class="tip">カメラが切れても自動でつなぎ直し、ネットが止まってもPCにためておいて、戻ったらまとめて送ります。動作の記録は <code>logs/recorder.log</code> にあります。</div>
+</section>
+
+<!-- 8 -->
+<section id="s8">
+  <h2><span class="no">8</span>容量と自動削除</h2>
+  <table>
+    <tr><th>画質</th><th>1日あたり</th><th>14日分</th></tr>
+    <tr><td>/11 高画質</td><td>約16GB</td><td>約220GB</td></tr>
+    <tr><td>/12 低画質</td><td>約3GB</td><td>約45GB</td></tr>
+  </table>
+  <ul>
+    <li>常時録画は、<b>14日より古い日の分を毎日朝4時に自動で完全削除</b>します（ゴミ箱にも残りません）。</li>
+    <li>自動で消えるのは、名前が「常時録画」で始まるフォルダだけです。<b>スマホ保存・SDカードの分は消えません。</b></li>
+    <li>残しておきたい映像は、ドライブで別のフォルダにコピーしておいてください。</li>
+  </ul>
+  <div class="note">無料のGoogleドライブ（15GB）では、高画質の常時録画は1日ももちません。低画質にする、残す日数を減らす、Google Oneで容量を増やす、のいずれかで調整してください。</div>
+</section>
+
+<!-- 9 -->
+<section id="s9">
+  <h2><span class="no">9</span>困ったとき</h2>
+  <dl class="faq">
+    <dt>「PINが違います」と出る</dt>
+    <dd>数字を確認してください。5回間違えると15分ロックされます。わからなくなったら管理者がGASのスクリプトプロパティ「PIN」で確認できます。</dd>
+    <dt>保存が0%のまま進まない</dt>
+    <dd>電波の良い場所で、もう一度「ドライブに保存する」を押してください。続く場合は管理者へ（「10. 管理者向け」）。</dd>
+    <dt>カレンダーに出てこない</dt>
+    <dd>保存直後は最大2分ほど反映が遅れます。月を切り替えて戻ってください。自動取り込みの場合は5〜10分かかります。</dd>
+    <dt>動画が再生できない</dt>
+    <dd>そのブラウザで、ドライブの持ち主のGoogleアカウントにログインしてください。「ドライブで開く」からも再生できます。SDカードの <code>.264</code> ファイルは、PCの sdcopy.py でコピーし直すとMP4になります。</dd>
+    <dt>自動取り込みされない</dt>
+    <dd>同期アプリが「_取り込み」に送れているか、ドライブで確認してください。送れているのに仕分けされない場合は、管理者がGASのトリガー（autoSortInbox）を確認します。</dd>
+    <dt>常時録画が止まっている</dt>
+    <dd>PCがスリープしていないか、カメラの電源とWi-Fiを確認してください。<code>logs/recorder.log</code> に原因が書かれています。カメラのIPアドレスが変わった場合は config.json の rtsp_url を直します（ルーターでIPを固定するのがおすすめ）。</dd>
+    <dt>ドライブの容量がいっぱい</dt>
+    <dd>「8. 容量と自動削除」を参照してください。残す日数（RETENTION_DAYS）を減らすのが手早い方法です。</dd>
+  </dl>
+</section>
+
+<!-- 10 -->
+<section id="s10" class="admin">
+  <h2><span class="no">10</span>管理者向け</h2>
+  <h3>構成</h3>
+  <table>
+    <tr><th>ファイル</th><th>役割</th></tr>
+    <tr><td><code>index.html</code> / <code>manual.html</code></td><td>画面と説明書（GitHub Pages）</td></tr>
+    <tr><td><code>gas/Code.gs</code></td><td>PIN認証・アップロード発行・カレンダー・自動仕分け・自動削除</td></tr>
+    <tr><td><code>rtsp/recorder.py</code></td><td>常時録画</td></tr>
+    <tr><td><code>rtsp/sdcopy.py</code></td><td>SDカードのコピー</td></tr>
+    <tr><td><code>rtsp/probe.py</code></td><td>RTSP URLの確認</td></tr>
+    <tr><td><code>rtsp/driveup.py</code></td><td>ドライブ送信の共通部品</td></tr>
+  </table>
+  <h3>スクリプトプロパティ（GAS →「プロジェクトの設定」）</h3>
+  <table>
+    <tr><th>名前</th><th>内容</th></tr>
+    <tr><td><code>PIN</code></td><td>ログイン用のPIN。書き換えるとすぐ反映されます</td></tr>
+    <tr><td><code>RETENTION_DAYS</code></td><td>常時録画を残す日数（既定14、0で削除しない）</td></tr>
+    <tr><td><code>FOLDER_ID</code></td><td>保存先フォルダのID（自動。フォルダ名はドライブ上で変えてOK）</td></tr>
+  </table>
+  <h3>トリガー（自動で登録）</h3>
+  <ul>
+    <li><code>autoSortInbox</code>：5分ごと。「_取り込み」の動画を日付フォルダへ仕分け</li>
+    <li><code>cleanupOld</code>：毎日4時台。古い常時録画を完全削除</li>
+  </ul>
+  <h3>Code.gs を更新したら</h3>
+  <ol>
+    <li><code>setup()</code> を実行（トリガーを登録し直します）</li>
+    <li>デプロイを管理 → 編集 → バージョン「新バージョン」→ デプロイ（URLは変わりません）</li>
+    <li>URLをブラウザで開き <code>"v":3</code> と出るか確認</li>
+  </ol>
+  <h3>エラーの目安</h3>
+  <table>
+    <tr><th>表示</th><th>対処</th></tr>
+    <tr><td>Driveの準備に失敗 403</td><td>setup() を実行して権限を許可し直す</td></tr>
+    <tr><td>送信が0%で止まる</td><td>ページのURLが Code.gs の <code>ALLOWED_ORIGINS</code> にあるか確認</td></tr>
+    <tr><td>GASで setup() を先に実行</td><td>PINが未作成。setup() を実行</td></tr>
+  </table>
+</section>
+
+</main>
+<footer>ieGeek録画ドライブ保存 v3 ｜ kenken6291</footer>
+<a class="totop" href="#" aria-label="ページの先頭へ">↑</a>
+</body>
+</html>

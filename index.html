@@ -8,36 +8,39 @@
 <style>
   :root{
     --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --sub:#94a3b8;
-    --accent:#22d3ee; --ok:#4ade80; --ng:#f87171; --warn:#fbbf24;
+    --accent:#22d3ee; --ok:#4ade80; --ng:#f87171; --warn:#fbbf24; --in:#0b1222;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);
     font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:16px;line-height:1.6;
     padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
-  header{padding:20px 16px 8px}
-  h1{font-size:20px;margin:0}
-  header p{margin:4px 0 0;color:var(--sub);font-size:13px}
-  main{padding:0 16px;max-width:640px;margin:0 auto}
+  header{padding:18px 16px 4px;max-width:760px;margin:0 auto}
+  h1{font-size:18px;margin:0}
+  .mlink{flex:none;font-size:13px;padding:4px 10px;border:1px solid var(--accent);border-radius:999px;text-decoration:none;white-space:nowrap}
+  header p{margin:2px 0 0;color:var(--sub);font-size:13px}
+  main{padding:0 16px;max-width:760px;margin:0 auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
   .card h2{font-size:16px;margin:0 0 10px}
   label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
   input[type=text],input[type=password],input[type=url]{
     width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
-    background:#0b1222;color:var(--text);font-size:16px}
+    background:var(--in);color:var(--text);font-size:16px}
   button,.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:700;
     background:var(--accent);color:#04202a;margin-top:12px;cursor:pointer;text-align:center;text-decoration:none}
   button.sub{background:transparent;color:var(--accent);border:1px solid var(--accent);font-weight:600;font-size:15px;padding:10px}
   button:disabled{opacity:.45}
-  .pick{border:2px dashed var(--accent);border-radius:14px;padding:26px 12px;text-align:center;cursor:pointer}
-  .pick strong{font-size:18px;color:var(--accent)}
-  .pick small{display:block;color:var(--sub);margin-top:4px}
-  #fileInput{display:none}
+  .picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pick{border:2px dashed var(--accent);border-radius:14px;padding:20px 8px;text-align:center;cursor:pointer}
+  .pick strong{font-size:16px;color:var(--accent);display:block}
+  .pick small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+  .pick.sd{border-color:var(--warn)} .pick.sd strong{color:var(--warn)}
+  input[type=file]{display:none}
   .item{border-top:1px solid var(--line);padding:10px 0}
   .item:first-child{border-top:0}
   .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .name{font-size:14px;word-break:break-all}
   .meta{font-size:12px;color:var(--sub);white-space:nowrap}
-  .bar{height:8px;background:#0b1222;border-radius:4px;overflow:hidden;margin-top:6px}
+  .bar{height:8px;background:var(--in);border-radius:4px;overflow:hidden;margin-top:6px}
   .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
   .st{font-size:12px;margin-top:4px;color:var(--sub)}
   .st.ok{color:var(--ok)} .st.ng{color:var(--ng)}
@@ -48,18 +51,71 @@
   a{color:var(--accent)}
   .toprow{display:flex;gap:8px}
   .toprow button{margin-top:0}
+  .sum{font-size:13px;color:var(--sub);margin-top:8px}
+
+  /* タブ */
+  .tabs{display:flex;gap:6px;margin:12px 0 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+  .tabs button{margin:0;padding:10px;font-size:15px;background:var(--card);color:var(--sub);border:1px solid var(--line)}
+  .tabs button.on{background:var(--accent);color:#04202a;border-color:var(--accent)}
+
+  /* カレンダー */
+  .calhead{display:flex;align-items:center;justify-content:space-between}
+  .calhead button{width:44px;margin:0;padding:6px;font-size:20px;background:transparent;color:var(--text);border:1px solid var(--line)}
+  .calhead strong{font-size:18px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+  .dow{text-align:center;font-size:12px;color:var(--sub)}
+  .dow.sun{color:#fb7185} .dow.sat{color:#60a5fa}
+  .day{aspect-ratio:1/1;border-radius:10px;background:var(--in);border:1px solid transparent;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;cursor:default;padding:2px;min-height:44px}
+  .day.out{visibility:hidden}
+  .day.none{color:#475569}
+  .day.has{cursor:pointer;background:#16314a;color:var(--text);font-weight:700}
+  .day.today{border-color:var(--sub)}
+  .day.sel{background:#e2e8f0;color:#0f172a;border-color:var(--accent)}
+  .dots{display:flex;gap:3px;margin-top:2px;height:7px}
+  .dots i{width:6px;height:6px;border-radius:50%}
+  .day.sel .dots i{outline:1px solid #0f172a}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--sub)}
+  .legend span{display:flex;align-items:center;gap:4px}
+  .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+  /* タイムライン */
+  .tl{margin:10px 0 4px}
+  .tl .lab{font-size:12px;color:var(--sub);margin-bottom:3px}
+  .track{position:relative;height:30px;background:var(--in);border-radius:6px;overflow:hidden}
+  .track b{position:absolute;top:3px;bottom:3px;min-width:4px;border-radius:2px;cursor:pointer;opacity:.85}
+  .track b:hover{opacity:1}
+  .track .tick{position:absolute;top:0;bottom:0;width:1px;background:#1f2a40}
+  .hours{position:relative;height:16px;font-size:10px;color:var(--sub)}
+  .hours span{position:absolute;transform:translateX(-50%)}
+  .fl .item{display:flex;gap:10px;align-items:center;cursor:pointer}
+  .fl .time{font-variant-numeric:tabular-nums;font-weight:700;min-width:64px}
+  .fl .src{font-size:11px;padding:1px 6px;border-radius:8px;color:#04202a;white-space:nowrap}
+  .fl .nm{flex:1;font-size:13px;color:var(--sub);word-break:break-all}
+  .more{margin-top:6px}
+
+  /* 再生モーダル */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;padding:16px}
+  .modal .box{width:100%;max-width:900px}
+  .modal .vid{position:relative;width:100%;padding-top:56.25%;background:#000;border-radius:10px;overflow:hidden}
+  .modal iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .modal .mbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}
+  .modal .mbar button{width:auto;margin:0;padding:6px 14px;font-size:14px}
+  .modal .nav{display:flex;gap:8px;margin-top:10px}
+  .modal .nav button{margin:0}
 </style>
 </head>
 <body>
 <header>
-  <h1>📹 ieGeek録画 → Googleドライブ</h1>
-  <p>ieGeek Camで保存した動画を、日付フォルダに自動で振り分けて保存します</p>
+  <div class="row"><h1>📹 ieGeek録画 → ドライブ</h1><a class="mlink" href="manual.html">📖 説明書</a></div>
+  <p>カメラの録画をドライブに保存して、カレンダーで見返せます</p>
 </header>
 
 <main>
-  <!-- 初期設定 -->
+  <!-- 接続 -->
   <section class="card" id="setupCard">
-    <h2>① 接続設定</h2>
+    <h2>接続設定</h2>
     <label for="gasUrl">GASのウェブアプリURL（/exec で終わるURL）</label>
     <input type="url" id="gasUrl" placeholder="https://script.google.com/macros/s/xxxx/exec">
     <label for="pin">PIN</label>
@@ -68,50 +124,110 @@
     <div class="msg" id="loginMsg"></div>
   </section>
 
-  <!-- アップロード -->
-  <section class="card hidden" id="uploadCard">
-    <h2>② 動画を選んで保存</h2>
-    <div class="pick" id="pickArea">
-      <strong>＋ 動画を選ぶ</strong>
-      <small>複数まとめて選べます（写真もOK）</small>
-    </div>
-    <input type="file" id="fileInput" accept="video/*,image/*" multiple>
-    <div id="queue"></div>
-    <button id="startBtn" disabled>ドライブに保存する</button>
-    <div class="msg" id="upMsg"></div>
-  </section>
+  <div class="tabs hidden" id="tabs">
+    <button data-tab="cal" class="on">📅 カレンダー</button>
+    <button data-tab="save">⬆️ 保存する</button>
+  </div>
 
-  <!-- 最近の保存 -->
-  <section class="card hidden" id="listCard">
-    <div class="row"><h2>最近保存したもの</h2><a id="rootLink" href="#" target="_blank" rel="noopener">フォルダを開く</a></div>
-    <div id="recent"><div class="st">読み込み中…</div></div>
-    <div class="toprow" style="margin-top:12px">
-      <button class="sub" id="reloadBtn">一覧を更新</button>
-      <button class="sub" id="logoutBtn">接続を解除</button>
-    </div>
-  </section>
+  <!-- ========== カレンダー ========== -->
+  <div id="tab-cal" class="hidden">
+    <section class="card">
+      <div class="calhead">
+        <button id="prevM" aria-label="前の月">‹</button>
+        <strong id="ymLabel">----年--月</strong>
+        <button id="nextM" aria-label="次の月">›</button>
+      </div>
+      <div class="grid" id="calGrid"></div>
+      <div class="legend" id="legend"></div>
+      <div class="st" id="calMsg"></div>
+    </section>
 
-  <!-- 使い方 -->
-  <section class="card">
-    <h2>ieGeek Camでの録画のしかた</h2>
-    <ol>
-      <li>ieGeek Camのライブ画面で <b>「録画」</b> を押して開始・停止 → スマホに保存されます</li>
-      <li>SDカードの映像は <b>「SDカード」</b> → 再生中に「録画」で切り出し保存</li>
-      <li>このページで「動画を選ぶ」→ ギャラリー（動画）から選択 →「ドライブに保存する」</li>
-    </ol>
-    <div class="st">※ 保存中は画面を消さないでください（自動で画面点灯を保ちます）</div>
-  </section>
+    <section class="card hidden" id="dayCard">
+      <div class="row"><h2 id="dayTitle">--</h2><span class="meta" id="dayCount"></span></div>
+      <div id="timelines"></div>
+      <div class="hours" id="hours"></div>
+      <div class="fl" id="fileList"></div>
+      <button class="sub more hidden" id="moreBtn"></button>
+    </section>
+  </div>
+
+  <!-- ========== 保存 ========== -->
+  <div id="tab-save" class="hidden">
+    <section class="card">
+      <h2>動画を選んでドライブへ</h2>
+      <div class="picks">
+        <div class="pick" id="pickFiles">
+          <strong>＋ 動画を選ぶ</strong>
+          <small>スマホの録画・写真（複数OK）</small>
+        </div>
+        <div class="pick sd" id="pickFolder">
+          <strong>💾 SDカード</strong>
+          <small>フォルダごと選ぶ（PC向け）</small>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept="video/*,image/*,.264,.h264,.265,.h265,.hevc" multiple>
+      <input type="file" id="folderInput" webkitdirectory directory multiple>
+      <div class="sum" id="queueSum"></div>
+      <div id="queue"></div>
+      <button id="startBtn" disabled>ドライブに保存する</button>
+      <div class="msg" id="upMsg"></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><h2>最近スマホから保存したもの</h2><a id="rootLink" href="#" target="_blank" rel="noopener">フォルダを開く</a></div>
+      <div id="recent"><div class="st">読み込み中…</div></div>
+      <div class="toprow" style="margin-top:12px">
+        <button class="sub" id="reloadBtn">一覧を更新</button>
+        <button class="sub" id="logoutBtn">接続を解除</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>使い方</h2>
+      <ol>
+        <li>ieGeek Camのライブ画面で <b>「録画」</b> → スマホに保存 →「動画を選ぶ」</li>
+        <li>SDカードはカメラから抜いてPCに挿し →「SDカード」→ カードのフォルダを選択（コピー済みは自動で飛ばします）</li>
+        <li>大量のSDカード録画は PC用の <b>sdcopy.py</b> が確実です（.264等をMP4に変換して送ります）</li>
+        <li>自動にしたいときは、スマホの同期アプリでieGeekの録画フォルダをドライブの <b>「_取り込み」</b> に同期 → 5分以内にカレンダーへ自動で並びます</li>
+      </ol>
+      <div class="st">※ 保存中は画面を消さないでください（自動で画面点灯を保ちます）</div>
+      <a class="btn sub" href="manual.html">📖 取扱説明書を開く</a>
+    </section>
+  </div>
 </main>
+
+<!-- 再生 -->
+<div class="modal hidden" id="player">
+  <div class="box">
+    <div class="mbar"><span id="pTitle"></span><button class="sub" id="pClose">閉じる ✕</button></div>
+    <div class="vid"><iframe id="pFrame" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+    <div class="nav">
+      <button class="sub" id="pPrev">‹ 前</button>
+      <a class="btn sub" id="pOpen" target="_blank" rel="noopener" style="margin:0">ドライブで開く</a>
+      <button class="sub" id="pNext">次 ›</button>
+    </div>
+    <div class="st" style="text-align:center">再生できないときは、このブラウザでドライブの持ち主のGoogleアカウントにログインしてください</div>
+  </div>
+</div>
 
 <script>
 (() => {
   'use strict';
-  const CHUNK = 8 * 1024 * 1024; // 8MB（256KBの倍数であること）
+  const CHUNK = 8 * 1024 * 1024; // 8MB（256KBの倍数）
   const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwev3q-gHWQIZTnY1VpG-UNFER3z93yBVqxpVjVAgMG-sX5r6VepuJJRoz6jMp4qLUw5Q/exec';
+  const SD_SUBFOLDER = 'SDカード';
+  const SEG_MIN = 10; // 常時録画の1ファイルの長さ（分）
+  const MEDIA_EXT = /\.(mp4|mov|avi|mkv|ts|264|h264|265|h265|hevc|jpe?g|png)$/i;
+  const MIME_BY_EXT = { '264':'video/h264','h264':'video/h264','265':'video/h265','h265':'video/h265','hevc':'video/h265',
+    'avi':'video/x-msvideo','mkv':'video/x-matroska','ts':'video/mp2t','mov':'video/quicktime','mp4':'video/mp4',
+    'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png' };
+  const SKIP_DIR = /(^|\/)(System Volume Information|\$RECYCLE\.BIN|\.Trashes|\.Spotlight-V100|\.fseventsd|LOST\.DIR)(\/|$)/i;
+
   const $ = id => document.getElementById(id);
   const state = { url: '', pin: '', files: [] };
 
   /* ---------- 共通 ---------- */
+  const pad = n => String(n).padStart(2, '0');
   const fmtSize = b => b >= 1073741824 ? (b/1073741824).toFixed(2)+'GB'
                     : b >= 1048576 ? (b/1048576).toFixed(1)+'MB' : Math.ceil(b/1024)+'KB';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -146,8 +262,8 @@
       sessionStorage.setItem('iegeek_pin', state.pin);
       $('rootLink').href = r.rootUrl;
       $('setupCard').classList.add('hidden');
-      $('uploadCard').classList.remove('hidden');
-      $('listCard').classList.remove('hidden');
+      $('tabs').classList.remove('hidden');
+      showTab(localStorage.getItem('iegeek_tab') || 'cal');
       loadRecent();
     } catch (e) {
       setMsg($('loginMsg'), e.message, 'ng');
@@ -156,47 +272,264 @@
     }
   }
   $('loginBtn').onclick = () => login($('gasUrl').value, $('pin').value);
-  $('logoutBtn').onclick = () => {
-    sessionStorage.removeItem('iegeek_pin');
-    location.reload();
-  };
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+  $('logoutBtn').onclick = () => { sessionStorage.removeItem('iegeek_pin'); location.reload(); };
   if ($('gasUrl').value && savedPin) login($('gasUrl').value, savedPin, true);
 
-  /* ---------- ファイル選択 ---------- */
-  $('pickArea').onclick = () => $('fileInput').click();
-  $('fileInput').onchange = e => {
-    for (const f of e.target.files) {
-      state.files.push({ file: f, status: 'wait', sent: 0 });
+  /* ---------- タブ ---------- */
+  function showTab(t) {
+    localStorage.setItem('iegeek_tab', t);
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    $('tab-cal').classList.toggle('hidden', t !== 'cal');
+    $('tab-save').classList.toggle('hidden', t !== 'save');
+    if (t === 'cal' && !cal.loadedYm) loadMonth();
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+  /* =========================================================
+     カレンダー
+     ========================================================= */
+  const PALETTE = ['#22d3ee', '#4ade80', '#fbbf24', '#c084fc', '#fb7185', '#60a5fa', '#f97316'];
+  const cal = { y: 0, m: 0, data: null, loadedYm: '', sel: '', colors: {}, items: [], showCont: false };
+  const now = new Date();
+  cal.y = now.getFullYear(); cal.m = now.getMonth() + 1;
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+
+  function colorOf(src) {
+    if (!cal.colors[src]) {
+      const fixed = { 'スマホ保存': PALETTE[0], [SD_SUBFOLDER]: PALETTE[2] };
+      cal.colors[src] = fixed[src] || (src.indexOf('常時録画') === 0
+        ? PALETTE[[1,3,4,5,6][Object.keys(cal.colors).filter(k => k.indexOf('常時録画') === 0).length % 5]]
+        : PALETTE[3 + Object.keys(cal.colors).length % 4]);
     }
-    e.target.value = '';
+    return cal.colors[src];
+  }
+
+  async function loadMonth() {
+    const ym = `${cal.y}-${pad(cal.m)}`;
+    $('ymLabel').textContent = `${cal.y}年${cal.m}月`;
+    $('calMsg').textContent = '読み込み中…';
+    renderGrid({});
+    try {
+      const r = await api('month', { ym });
+      if (ym !== `${cal.y}-${pad(cal.m)}`) return; // 月を切り替えた後の古い応答
+      cal.data = r; cal.loadedYm = ym;
+      r.sources.forEach(colorOf);
+      renderGrid(r.days);
+      const n = Object.keys(r.days).length;
+      $('calMsg').textContent = n ? `録画のある日：${n}日` : 'この月の録画はありません';
+      renderLegend(r);
+      // 自動で日を選ぶ：選択中の日 → 今日 → この月の最新日
+      const keys = Object.keys(r.days).sort();
+      const pick = r.days[cal.sel] ? cal.sel : r.days[todayStr] ? todayStr : keys[keys.length - 1];
+      if (pick) selectDay(pick); else $('dayCard').classList.add('hidden');
+    } catch (e) {
+      $('calMsg').textContent = '読み込めませんでした：' + e.message;
+    }
+  }
+
+  function renderLegend(r) {
+    const used = new Set();
+    Object.values(r.days).forEach(d => Object.keys(d).forEach(s => used.add(s)));
+    $('legend').innerHTML = [...used].map(s =>
+      `<span><i style="background:${colorOf(s)}"></i>${esc(s)}</span>`).join('');
+  }
+
+  function renderGrid(days) {
+    const first = new Date(cal.y, cal.m - 1, 1).getDay();
+    const last = new Date(cal.y, cal.m, 0).getDate();
+    let h = ['日','月','火','水','木','金','土'].map((d, i) =>
+      `<div class="dow ${i===0?'sun':i===6?'sat':''}">${d}</div>`).join('');
+    for (let i = 0; i < first; i++) h += '<div class="day out"></div>';
+    for (let d = 1; d <= last; d++) {
+      const ds = `${cal.y}-${pad(cal.m)}-${pad(d)}`;
+      const info = days[ds];
+      const cls = ['day', info ? 'has' : 'none', ds === todayStr ? 'today' : '', ds === cal.sel ? 'sel' : ''].join(' ');
+      const dots = info ? Object.keys(info).map(s => `<i style="background:${colorOf(s)}"></i>`).join('') : '';
+      const total = info ? Object.values(info).reduce((a, b) => a + b, 0) : 0;
+      h += `<div class="${cls}" data-d="${ds}" title="${total ? total + '件' : ''}">${d}<div class="dots">${dots}</div></div>`;
+    }
+    $('calGrid').innerHTML = h;
+    $('calGrid').querySelectorAll('.day.has').forEach(el => el.onclick = () => selectDay(el.dataset.d));
+  }
+
+  $('prevM').onclick = () => { if (--cal.m < 1) { cal.m = 12; cal.y--; } loadMonth(); };
+  $('nextM').onclick = () => { if (++cal.m > 12) { cal.m = 1; cal.y++; } loadMonth(); };
+
+  async function selectDay(ds) {
+    cal.sel = ds;
+    renderGrid(cal.data ? cal.data.days : {});
+    const [y, m, d] = ds.split('-').map(Number);
+    const w = ['日','月','火','水','木','金','土'][new Date(y, m - 1, d).getDay()];
+    $('dayTitle').textContent = `${m}月${d}日（${w}）`;
+    $('dayCount').textContent = '読み込み中…';
+    $('timelines').innerHTML = ''; $('fileList').innerHTML = ''; $('hours').innerHTML = '';
+    $('dayCard').classList.remove('hidden');
+    try {
+      const r = await api('day', { date: ds });
+      if (cal.sel !== ds) return;
+      cal.items = r.items;
+      renderDay(r.items);
+    } catch (e) {
+      $('dayCount').textContent = '読み込めませんでした：' + e.message;
+    }
+  }
+
+  const toSec = t => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + (s || 0); };
+
+  function renderDay(items) {
+    $('dayCount').textContent = `${items.length}件`;
+    const bySrc = {};
+    items.forEach((x, i) => (bySrc[x.source] = bySrc[x.source] || []).push(i));
+
+    let tl = '';
+    Object.keys(bySrc).forEach(src => {
+      const col = colorOf(src);
+      const idxs = bySrc[src];
+      const isCont = src.indexOf('常時録画') === 0;
+      let blocks = '';
+      for (let h = 3; h < 24; h += 3) blocks += `<span class="tick" style="left:${h/24*100}%"></span>`;
+      idxs.forEach((i, k) => {
+        const st = toSec(items[i].time);
+        let dur = 60; // 単発の動画は1分幅で表示
+        if (isCont) {
+          const next = idxs[k + 1] != null ? toSec(items[idxs[k + 1]].time) : st + SEG_MIN * 60;
+          dur = Math.max(30, Math.min(next - st, SEG_MIN * 60));
+        }
+        blocks += `<b data-i="${i}" title="${items[i].time}" style="left:${st/864}%;width:${dur/864}%;background:${col}"></b>`;
+      });
+      tl += `<div class="tl"><div class="lab"><span style="color:${col}">● ${esc(src)}</span>（${idxs.length}件）</div>
+             <div class="track">${blocks}</div></div>`;
+    });
+    $('timelines').innerHTML = tl;
+    $('hours').innerHTML = [0,3,6,9,12,15,18,21,24].map(h =>
+      `<span style="left:${h/24*100}%;${h===0?'transform:none':h===24?'transform:translateX(-100%)':''}">${h}</span>`).join('');
+
+    // 常時録画は件数が多いので、一覧には「表示する」を押したときだけ出す（タイムラインからは常に再生可）
+    const isCont = x => x.source.indexOf('常時録画') === 0;
+    const contN = items.filter(isCont).length;
+    const listed = items.map((x, i) => [x, i]).filter(([x]) => cal.showCont || !isCont(x));
+    $('moreBtn').classList.toggle('hidden', !contN);
+    $('moreBtn').textContent = cal.showCont ? '常時録画を一覧から隠す' : `常時録画も一覧に表示（${contN}件）`;
+    $('moreBtn').onclick = () => { cal.showCont = !cal.showCont; renderDay(items); };
+
+    $('fileList').innerHTML = (listed.length ? '' : '<div class="st">常時録画はタイムラインの帯を押すと再生できます</div>') + listed.map(([x, i]) => `
+      <div class="item" data-i="${i}">
+        <span class="time">${x.time.slice(0,5)}</span>
+        <span class="src" style="background:${colorOf(x.source)}">${esc(x.source)}</span>
+        <span class="nm">${esc(x.name)}</span>
+        <span class="meta">${fmtSize(x.size)}</span>
+      </div>`).join('');
+    document.querySelectorAll('#timelines b, #fileList .item').forEach(el =>
+      el.onclick = () => openPlayer(Number(el.dataset.i)));
+  }
+
+  /* ---------- 再生 ---------- */
+  let pIdx = -1;
+  function openPlayer(i) {
+    const x = cal.items[i];
+    if (!x) return;
+    pIdx = i;
+    $('pTitle').textContent = `${x.time}　${x.source}`;
+    $('pFrame').src = `https://drive.google.com/file/d/${encodeURIComponent(x.id)}/preview`;
+    $('pOpen').href = x.url;
+    $('pPrev').disabled = i <= 0;
+    $('pNext').disabled = i >= cal.items.length - 1;
+    $('player').classList.remove('hidden');
+  }
+  function closePlayer() { $('pFrame').src = 'about:blank'; $('player').classList.add('hidden'); }
+  $('pClose').onclick = closePlayer;
+  $('player').onclick = e => { if (e.target.id === 'player') closePlayer(); };
+  $('pPrev').onclick = () => openPlayer(pIdx - 1);
+  $('pNext').onclick = () => openPlayer(pIdx + 1);
+  document.addEventListener('keydown', e => {
+    if ($('player').classList.contains('hidden')) return;
+    if (e.key === 'Escape') closePlayer();
+    if (e.key === 'ArrowLeft' && pIdx > 0) openPlayer(pIdx - 1);
+    if (e.key === 'ArrowRight' && pIdx < cal.items.length - 1) openPlayer(pIdx + 1);
+  });
+
+  /* =========================================================
+     保存（スマホ動画／SDカード）
+     ========================================================= */
+  const DONE_KEY = 'iegeek_done_v1';
+  const loadDone = () => { try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) || '[]')); } catch (_) { return new Set(); } };
+  const doneSet = loadDone();
+  function markDone(key) {
+    doneSet.add(key);
+    const arr = [...doneSet].slice(-8000);
+    try { localStorage.setItem(DONE_KEY, JSON.stringify(arr)); } catch (_) {}
+  }
+  const fileKey = (f, rel) => `${rel || f.name}|${f.size}|${f.lastModified}`;
+
+  // パスやファイル名から撮影日時を推定（なければファイルの更新日時）
+  function shotTime(rel, lastModified) {
+    const mt = new Date(lastModified);
+    const re = /(20\d{2})[-_/]?(0[1-9]|1[0-2])[-_/]?(0[1-9]|[12]\d|3[01])/g;
+    let m, last = null;
+    while ((m = re.exec(rel))) last = m;
+    if (!last) return mt;
+    const [y, mo, d] = [+last[1], +last[2], +last[3]];
+    const t = /([01]\d|2[0-3])[-_:/]?([0-5]\d)[-_:/]?([0-5]\d)?/.exec(rel.slice(last.index + last[0].length));
+    if (t) return new Date(y, mo - 1, d, +t[1], +t[2], +(t[3] || 0));
+    if (mt.getFullYear() === y && mt.getMonth() === mo - 1 && mt.getDate() === d) return mt;
+    return new Date(y, mo - 1, d);
+  }
+  const stamp = dt => `${dt.getFullYear()}${pad(dt.getMonth()+1)}${pad(dt.getDate())}_${pad(dt.getHours())}${pad(dt.getMinutes())}${pad(dt.getSeconds())}`;
+
+  $('pickFiles').onclick = () => $('fileInput').click();
+  $('pickFolder').onclick = () => $('folderInput').click();
+
+  $('fileInput').onchange = e => { addFiles([...e.target.files], false); e.target.value = ''; };
+  $('folderInput').onchange = e => { addFiles([...e.target.files], true); e.target.value = ''; };
+
+  function addFiles(list, fromFolder) {
+    let skipped = 0, ignored = 0;
+    for (const f of list) {
+      const rel = fromFolder ? (f.webkitRelativePath || f.name) : '';
+      if (fromFolder && (SKIP_DIR.test(rel) || !MEDIA_EXT.test(f.name) || f.size < 10240)) { ignored++; continue; }
+      const key = fileKey(f, rel);
+      if (doneSet.has(key) || state.files.some(q => q.key === key)) { skipped++; continue; }
+      state.files.push({ file: f, rel, key, sd: fromFolder, status: 'wait', sent: 0 });
+    }
+    const parts = [];
+    if (skipped) parts.push(`保存済み・重複 ${skipped}件を飛ばしました`);
+    if (fromFolder && ignored) parts.push(`動画以外 ${ignored}件は対象外`);
+    setMsg($('upMsg'), parts.join('／'));
     renderQueue();
-  };
+  }
 
   function renderQueue() {
-    $('queue').innerHTML = state.files.map((q, i) => {
+    const total = state.files.reduce((a, q) => a + q.file.size, 0);
+    $('queueSum').textContent = state.files.length ? `${state.files.length}件・${fmtSize(total)}` : '';
+    // 件数が多いときは先頭50件だけ表示（重くならないように）
+    const shown = state.files.slice(0, 50);
+    $('queue').innerHTML = shown.map((q, i) => {
       const pct = q.file.size ? Math.floor(q.sent / q.file.size * 100) : 0;
       const label = { wait:'待機中', up:`送信中 ${pct}%`, done:'✅ 保存しました', err:'❌ ' + (q.err||'失敗') }[q.status];
       const cls = q.status === 'done' ? 'ok' : q.status === 'err' ? 'ng' : '';
       return `<div class="item">
-        <div class="row"><span class="name">${esc(q.file.name)}</span><span class="meta">${fmtSize(q.file.size)}</span></div>
+        <div class="row"><span class="name">${q.sd ? '💾 ' : ''}${esc(q.rel || q.file.name)}</span><span class="meta">${fmtSize(q.file.size)}</span></div>
         <div class="bar"><i style="width:${q.status==='done'?100:pct}%"></i></div>
         <div class="st ${cls}">${label}${q.status==='wait'?` <a href="#" data-rm="${i}">外す</a>`:''}</div>
       </div>`;
-    }).join('');
+    }).join('') + (state.files.length > 50 ? `<div class="st">ほか ${state.files.length - 50}件</div>` : '');
     $('queue').querySelectorAll('[data-rm]').forEach(a => a.onclick = ev => {
       ev.preventDefault(); state.files.splice(Number(a.dataset.rm), 1); renderQueue();
     });
     $('startBtn').disabled = !state.files.some(q => q.status === 'wait' || q.status === 'err');
   }
 
-  /* ---------- アップロード ---------- */
+  let lastPaint = 0;
+  const paint = force => { const t = Date.now(); if (force || t - lastPaint > 300) { lastPaint = t; renderQueue(); } };
+
   function putChunk(url, blob, start, total, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', url);
       xhr.setRequestHeader('Content-Range', `bytes ${start}-${start + blob.size - 1}/${total}`);
       xhr.upload.onprogress = e => onProgress(start + e.loaded);
-      xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, range: xhr.getResponseHeader('Range') });
+      xhr.onload = () => resolve({ status: xhr.status, range: xhr.getResponseHeader('Range') });
       xhr.onerror = () => reject(new Error('通信が切れました'));
       xhr.send(blob);
     });
@@ -204,21 +537,26 @@
 
   async function uploadOne(q) {
     const f = q.file;
-    q.status = 'up'; q.sent = 0; renderQueue();
-    const s = await api('init', {
-      fileName: f.name, size: f.size, mimeType: f.type || 'video/mp4',
-      lastModified: f.lastModified, origin: location.origin, note: f.name
-    });
+    q.status = 'up'; q.sent = 0; paint(true);
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const mime = f.type || MIME_BY_EXT[ext] || 'video/mp4';
+    let params;
+    if (q.sd) {
+      const dt = shotTime(q.rel, f.lastModified);
+      const flat = q.rel.replace(/[\\/]+/g, '-').replace(/^-|-$/g, '');
+      params = { fileName: `${stamp(dt)}_${flat}`.slice(-120), keepName: true, subfolder: SD_SUBFOLDER,
+                 lastModified: dt.getTime(), note: 'SDカード ' + q.rel };
+    } else {
+      params = { fileName: f.name, lastModified: f.lastModified, note: f.name };
+    }
+    const s = await api('init', { size: f.size, mimeType: mime, origin: location.origin, ...params });
     let offset = 0, retry = 0;
     while (offset < f.size) {
       const end = Math.min(offset + CHUNK, f.size);
       try {
-        const r = await putChunk(s.uploadUrl, f.slice(offset, end), offset, f.size, sent => {
-          q.sent = sent; renderQueue();
-        });
+        const r = await putChunk(s.uploadUrl, f.slice(offset, end), offset, f.size, sent => { q.sent = sent; paint(); });
         if (r.status === 200 || r.status === 201) { offset = f.size; break; }
         if (r.status === 308) {
-          // Rangeヘッダが読めればそれに従い、読めなければ送った分だけ進める
           const m = r.range && r.range.match(/bytes=0-(\d+)/);
           offset = m ? Number(m[1]) + 1 : end;
           retry = 0;
@@ -227,10 +565,10 @@
         throw new Error('Drive応答 ' + r.status);
       } catch (e) {
         if (++retry > 4) throw e;
-        await new Promise(ok => setTimeout(ok, 1500 * retry)); // 少し待って同じ位置から再送
+        await new Promise(ok => setTimeout(ok, 1500 * retry));
       }
     }
-    q.sent = f.size; q.status = 'done'; renderQueue();
+    q.sent = f.size; q.status = 'done'; markDone(q.key); paint(true);
   }
 
   let wakeLock = null;
@@ -243,28 +581,29 @@
 
   $('startBtn').onclick = async () => {
     $('startBtn').disabled = true;
-    $('pickArea').style.pointerEvents = 'none';
+    document.querySelectorAll('.pick').forEach(p => p.style.pointerEvents = 'none');
     await keepAwake(true);
     let ok = 0, ng = 0;
     for (const q of state.files) {
       if (q.status !== 'wait' && q.status !== 'err') continue;
       try { await uploadOne(q); ok++; }
-      catch (e) { q.status = 'err'; q.err = e.message; ng++; renderQueue(); }
+      catch (e) { q.status = 'err'; q.err = e.message; ng++; paint(true); }
     }
     await keepAwake(false);
-    $('pickArea').style.pointerEvents = '';
+    document.querySelectorAll('.pick').forEach(p => p.style.pointerEvents = '');
     setMsg($('upMsg'), ng ? `${ok}件保存・${ng}件失敗（もう一度押すと失敗分だけ再送します）` : `${ok}件すべて保存しました`, ng ? 'ng' : 'ok');
     state.files = state.files.filter(q => q.status !== 'done');
     renderQueue();
     loadRecent();
+    cal.loadedYm = ''; // カレンダーを次に開いたとき更新
   };
 
-  /* ---------- 一覧 ---------- */
+  /* ---------- 最近の保存 ---------- */
   async function loadRecent() {
     try {
       const r = await api('list');
       $('rootLink').href = r.rootUrl;
-      $('recent').innerHTML = r.items.length ? r.items.map(x => `
+      $('recent').innerHTML = r.items.length ? r.items.slice(0, 10).map(x => `
         <div class="item"><div class="row">
           <a class="name" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>
           <span class="meta">${fmtSize(x.size)}</span>

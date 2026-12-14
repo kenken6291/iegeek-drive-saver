@@ -21,10 +21,10 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.error
-import urllib.request
 from datetime import datetime
 from pathlib import Path
+
+from driveup import DriveUploader
 
 BASE = Path(__file__).resolve().parent
 CFG_PATH = BASE / "config.json"
@@ -50,7 +50,6 @@ LOG_DIR = BASE / "logs"
 for d in (REC_DIR, DONE_DIR, LOG_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-CHUNK = 8 * 1024 * 1024   # 8MB（256KBの倍数）
 STALL_SEC = 90            # これ以上ファイルが増えなければ映像停止とみなす
 MIN_BYTES = 100 * 1024    # これ未満は壊れた断片として扱う
 NAME_RE = re.compile(r"_(\d{8})_(\d{6})\.mp4$")
@@ -146,33 +145,7 @@ def record_loop():
 # =========================================================
 # アップロード（GASでセッション発行 → Driveへ直接PUT）
 # =========================================================
-def gas(action, **kw):
-    body = json.dumps({"action": action, "pin": PIN, **kw}).encode("utf-8")
-    req = urllib.request.Request(GAS_URL, data=body,
-                                 headers={"Content-Type": "text/plain;charset=utf-8"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        d = json.loads(r.read().decode("utf-8"))
-    if not d.get("ok"):
-        raise RuntimeError(d.get("error") or "GASエラー")
-    return d
-
-
-def put(url, data, headers):
-    """戻り値: ('done', json) / ('partial', 次のoffset or None)"""
-    req = urllib.request.Request(url, data=data, method="PUT", headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            return "done", json.loads(r.read().decode("utf-8") or "{}")
-    except urllib.error.HTTPError as e:
-        if e.code == 308:
-            rng = e.headers.get("Range")
-            return "partial", (int(rng.split("-")[1]) + 1) if rng else 0
-        raise
-
-
-def query_offset(url, size):
-    st, val = put(url, b"", {"Content-Range": f"bytes */{size}", "Content-Length": "0"})
-    return size if st == "done" else val
+UP = DriveUploader(GAS_URL, PIN, log=log, should_stop=stop.is_set)
 
 
 def shot_time_ms(path):
@@ -184,40 +157,8 @@ def shot_time_ms(path):
 
 
 def upload(path):
-    size = path.stat().st_size
-    s = gas("init", fileName=path.name, size=size, mimeType="video/mp4",
-            lastModified=shot_time_ms(path), keepName=True, subfolder=SUBFOLDER,
-            note=f"RTSP自動録画 {CAM}")
-    url, off, retry = s["uploadUrl"], 0, 0
-    with open(path, "rb") as f:
-        while off < size:
-            f.seek(off)
-            data = f.read(CHUNK)
-            end = off + len(data) - 1
-            try:
-                st, val = put(url, data, {"Content-Range": f"bytes {off}-{end}/{size}",
-                                          "Content-Length": str(len(data))})
-                if st == "done":
-                    return s
-                off = val if val else end + 1
-                retry = 0
-            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
-                code = getattr(e, "code", None)
-                if code and code < 500 and code not in (408, 429):
-                    raise
-                retry += 1
-                if retry > 6 or stop.is_set():
-                    raise
-                log.warning("  送信エラー（%s）%d回目の再試行…", e, retry)
-                time.sleep(min(5 * retry, 60))
-                try:
-                    q = query_offset(url, size)
-                    if q >= size:
-                        return s
-                    off = q
-                except Exception:
-                    pass  # 状態が取れなければ同じ位置から再送
-    return s
+    return UP.upload(path, path.name, shot_time_ms(path), subfolder=SUBFOLDER,
+                     mime="video/mp4", note=f"RTSP自動録画 {CAM}")
 
 
 def finished_files():
@@ -276,7 +217,7 @@ def upload_loop():
 def main():
     log.info("=== ieGeek RTSP 常時録画 起動（カメラ: %s / %d分ごと） ===", CAM, SEG_SEC // 60)
     try:
-        gas("auth")
+        UP.gas("auth")
         log.info("GAS接続OK")
     except Exception as e:
         log.error("GASに接続できません: %s（URLとPINを確認）", e)

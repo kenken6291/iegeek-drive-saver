@@ -86,6 +86,21 @@ python probe.py 192.168.1.50 --user admin --password カメラのパスワード
 
 ---
 
+## SDカードのコピー（sdcopy.py）
+カメラの電源を切ってからSDカードを抜き、PCに挿して実行します（config.json の gas_url / pin を使います）。
+
+```
+python sdcopy.py E:\ --list                 まず中身を確認（日付ごとの件数・形式）
+python sdcopy.py E:\                        ドライブの「SDカード/日付/」へコピー
+python sdcopy.py E:\ --pc C:\camrec\sd      PCにも日付フォルダでコピー
+```
+- 一度コピーしたものは `sd_copied.json` に記録され、次回は自動で飛ばします（何度実行してもOK）
+- `.264` `.265` などの生データは ffmpeg でMP4に変換してから送ります（変換できない形式はそのまま）
+- 撮影日時はフォルダ名・ファイル名（例 `20261208/083919.264`）から推定します
+- 途中で止めても（Ctrl+C）次回は続きから
+- ドライブのフォルダ名は config.json に `"sd_subfolder": "SDカード"` で変更できます
+- `--list` の結果で形式が `.264` 等でなく見慣れない拡張子しかない場合は、その一覧を教えてください
+
 ## 容量の目安
 | 画質 | 1日あたり | 14日分 |
 |---|---|---|
@@ -104,3 +119,5 @@ python probe.py 192.168.1.50 --user admin --password カメラのパスワード
 | 「Driveの準備に失敗 403」 | GASで setup() を再実行して権限を許可 |
 | 送信失敗が続く | ネット回線を確認。PCにたまった分は復旧後に自動で送られます |
 | 音声で警告が出る／録画が止まる | config.json の record_audio を false に |
+
+> recorder.py と sdcopy.py は共通部品 `driveup.py` を使います。同じフォルダに置いてください。
