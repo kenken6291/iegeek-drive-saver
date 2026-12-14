@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>ieGeek録画ドライブ保存</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --line:#334155; --text:#e2e8f0; --sub:#94a3b8;
+    --accent:#22d3ee; --ok:#4ade80; --ng:#f87171; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:16px;line-height:1.6;
+    padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px)}
+  header{padding:20px 16px 8px}
+  h1{font-size:20px;margin:0}
+  header p{margin:4px 0 0;color:var(--sub);font-size:13px}
+  main{padding:0 16px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+  .card h2{font-size:16px;margin:0 0 10px}
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+  input[type=text],input[type=password],input[type=url]{
+    width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:#0b1222;color:var(--text);font-size:16px}
+  button,.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font-size:17px;font-weight:700;
+    background:var(--accent);color:#04202a;margin-top:12px;cursor:pointer;text-align:center;text-decoration:none}
+  button.sub{background:transparent;color:var(--accent);border:1px solid var(--accent);font-weight:600;font-size:15px;padding:10px}
+  button:disabled{opacity:.45}
+  .pick{border:2px dashed var(--accent);border-radius:14px;padding:26px 12px;text-align:center;cursor:pointer}
+  .pick strong{font-size:18px;color:var(--accent)}
+  .pick small{display:block;color:var(--sub);margin-top:4px}
+  #fileInput{display:none}
+  .item{border-top:1px solid var(--line);padding:10px 0}
+  .item:first-child{border-top:0}
+  .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .name{font-size:14px;word-break:break-all}
+  .meta{font-size:12px;color:var(--sub);white-space:nowrap}
+  .bar{height:8px;background:#0b1222;border-radius:4px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+  .st{font-size:12px;margin-top:4px;color:var(--sub)}
+  .st.ok{color:var(--ok)} .st.ng{color:var(--ng)}
+  .msg{font-size:14px;margin-top:8px;min-height:1.2em}
+  .msg.ng{color:var(--ng)} .msg.ok{color:var(--ok)}
+  .hidden{display:none!important}
+  ol{padding-left:20px;margin:6px 0;font-size:14px}
+  a{color:var(--accent)}
+  .toprow{display:flex;gap:8px}
+  .toprow button{margin-top:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>📹 ieGeek録画 → Googleドライブ</h1>
+  <p>ieGeek Camで保存した動画を、日付フォルダに自動で振り分けて保存します</p>
+</header>
+
+<main>
+  <!-- 初期設定 -->
+  <section class="card" id="setupCard">
+    <h2>① 接続設定</h2>
+    <label for="gasUrl">GASのウェブアプリURL（/exec で終わるURL）</label>
+    <input type="url" id="gasUrl" placeholder="https://script.google.com/macros/s/xxxx/exec">
+    <label for="pin">PIN</label>
+    <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="setup()で表示された数字">
+    <button id="loginBtn">接続する</button>
+    <div class="msg" id="loginMsg"></div>
+  </section>
+
+  <!-- アップロード -->
+  <section class="card hidden" id="uploadCard">
+    <h2>② 動画を選んで保存</h2>
+    <div class="pick" id="pickArea">
+      <strong>＋ 動画を選ぶ</strong>
+      <small>複数まとめて選べます（写真もOK）</small>
+    </div>
+    <input type="file" id="fileInput" accept="video/*,image/*" multiple>
+    <div id="queue"></div>
+    <button id="startBtn" disabled>ドライブに保存する</button>
+    <div class="msg" id="upMsg"></div>
+  </section>
+
+  <!-- 最近の保存 -->
+  <section class="card hidden" id="listCard">
+    <div class="row"><h2>最近保存したもの</h2><a id="rootLink" href="#" target="_blank" rel="noopener">フォルダを開く</a></div>
+    <div id="recent"><div class="st">読み込み中…</div></div>
+    <div class="toprow" style="margin-top:12px">
+      <button class="sub" id="reloadBtn">一覧を更新</button>
+      <button class="sub" id="logoutBtn">接続を解除</button>
+    </div>
+  </section>
+
+  <!-- 使い方 -->
+  <section class="card">
+    <h2>ieGeek Camでの録画のしかた</h2>
+    <ol>
+      <li>ieGeek Camのライブ画面で <b>「録画」</b> を押して開始・停止 → スマホに保存されます</li>
+      <li>SDカードの映像は <b>「SDカード」</b> → 再生中に「録画」で切り出し保存</li>
+      <li>このページで「動画を選ぶ」→ ギャラリー（動画）から選択 →「ドライブに保存する」</li>
+    </ol>
+    <div class="st">※ 保存中は画面を消さないでください（自動で画面点灯を保ちます）</div>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const CHUNK = 8 * 1024 * 1024; // 8MB（256KBの倍数であること）
+  const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwev3q-gHWQIZTnY1VpG-UNFER3z93yBVqxpVjVAgMG-sX5r6VepuJJRoz6jMp4qLUw5Q/exec';
+  const $ = id => document.getElementById(id);
+  const state = { url: '', pin: '', files: [] };
+
+  /* ---------- 共通 ---------- */
+  const fmtSize = b => b >= 1073741824 ? (b/1073741824).toFixed(2)+'GB'
+                    : b >= 1048576 ? (b/1048576).toFixed(1)+'MB' : Math.ceil(b/1024)+'KB';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const setMsg = (el, text, cls='') => { el.textContent = text; el.className = 'msg ' + cls; };
+
+  async function api(action, extra = {}) {
+    const res = await fetch(state.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // プリフライト回避
+      body: JSON.stringify({ action, pin: state.pin, ...extra })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || '失敗しました');
+    return data;
+  }
+
+  /* ---------- 接続 ---------- */
+  $('gasUrl').value = localStorage.getItem('iegeek_gas_url') || DEFAULT_GAS_URL;
+  const savedPin = sessionStorage.getItem('iegeek_pin');
+
+  async function login(url, pin, silent) {
+    state.url = url.trim(); state.pin = pin.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(state.url)) {
+      if (!silent) setMsg($('loginMsg'), 'URLは https://script.google.com/…/exec の形で入れてください', 'ng');
+      return;
+    }
+    $('loginBtn').disabled = true;
+    setMsg($('loginMsg'), '接続中…');
+    try {
+      const r = await api('auth');
+      localStorage.setItem('iegeek_gas_url', state.url);
+      sessionStorage.setItem('iegeek_pin', state.pin);
+      $('rootLink').href = r.rootUrl;
+      $('setupCard').classList.add('hidden');
+      $('uploadCard').classList.remove('hidden');
+      $('listCard').classList.remove('hidden');
+      loadRecent();
+    } catch (e) {
+      setMsg($('loginMsg'), e.message, 'ng');
+    } finally {
+      $('loginBtn').disabled = false;
+    }
+  }
+  $('loginBtn').onclick = () => login($('gasUrl').value, $('pin').value);
+  $('logoutBtn').onclick = () => {
+    sessionStorage.removeItem('iegeek_pin');
+    location.reload();
+  };
+  if ($('gasUrl').value && savedPin) login($('gasUrl').value, savedPin, true);
+
+  /* ---------- ファイル選択 ---------- */
+  $('pickArea').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => {
+    for (const f of e.target.files) {
+      state.files.push({ file: f, status: 'wait', sent: 0 });
+    }
+    e.target.value = '';
+    renderQueue();
+  };
+
+  function renderQueue() {
+    $('queue').innerHTML = state.files.map((q, i) => {
+      const pct = q.file.size ? Math.floor(q.sent / q.file.size * 100) : 0;
+      const label = { wait:'待機中', up:`送信中 ${pct}%`, done:'✅ 保存しました', err:'❌ ' + (q.err||'失敗') }[q.status];
+      const cls = q.status === 'done' ? 'ok' : q.status === 'err' ? 'ng' : '';
+      return `<div class="item">
+        <div class="row"><span class="name">${esc(q.file.name)}</span><span class="meta">${fmtSize(q.file.size)}</span></div>
+        <div class="bar"><i style="width:${q.status==='done'?100:pct}%"></i></div>
+        <div class="st ${cls}">${label}${q.status==='wait'?` <a href="#" data-rm="${i}">外す</a>`:''}</div>
+      </div>`;
+    }).join('');
+    $('queue').querySelectorAll('[data-rm]').forEach(a => a.onclick = ev => {
+      ev.preventDefault(); state.files.splice(Number(a.dataset.rm), 1); renderQueue();
+    });
+    $('startBtn').disabled = !state.files.some(q => q.status === 'wait' || q.status === 'err');
+  }
+
+  /* ---------- アップロード ---------- */
+  function putChunk(url, blob, start, total, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', url);
+      xhr.setRequestHeader('Content-Range', `bytes ${start}-${start + blob.size - 1}/${total}`);
+      xhr.upload.onprogress = e => onProgress(start + e.loaded);
+      xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText, range: xhr.getResponseHeader('Range') });
+      xhr.onerror = () => reject(new Error('通信が切れました'));
+      xhr.send(blob);
+    });
+  }
+
+  async function uploadOne(q) {
+    const f = q.file;
+    q.status = 'up'; q.sent = 0; renderQueue();
+    const s = await api('init', {
+      fileName: f.name, size: f.size, mimeType: f.type || 'video/mp4',
+      lastModified: f.lastModified, origin: location.origin, note: f.name
+    });
+    let offset = 0, retry = 0;
+    while (offset < f.size) {
+      const end = Math.min(offset + CHUNK, f.size);
+      try {
+        const r = await putChunk(s.uploadUrl, f.slice(offset, end), offset, f.size, sent => {
+          q.sent = sent; renderQueue();
+        });
+        if (r.status === 200 || r.status === 201) { offset = f.size; break; }
+        if (r.status === 308) {
+          // Rangeヘッダが読めればそれに従い、読めなければ送った分だけ進める
+          const m = r.range && r.range.match(/bytes=0-(\d+)/);
+          offset = m ? Number(m[1]) + 1 : end;
+          retry = 0;
+          continue;
+        }
+        throw new Error('Drive応答 ' + r.status);
+      } catch (e) {
+        if (++retry > 4) throw e;
+        await new Promise(ok => setTimeout(ok, 1500 * retry)); // 少し待って同じ位置から再送
+      }
+    }
+    q.sent = f.size; q.status = 'done'; renderQueue();
+  }
+
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
+      if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (_) {}
+  }
+
+  $('startBtn').onclick = async () => {
+    $('startBtn').disabled = true;
+    $('pickArea').style.pointerEvents = 'none';
+    await keepAwake(true);
+    let ok = 0, ng = 0;
+    for (const q of state.files) {
+      if (q.status !== 'wait' && q.status !== 'err') continue;
+      try { await uploadOne(q); ok++; }
+      catch (e) { q.status = 'err'; q.err = e.message; ng++; renderQueue(); }
+    }
+    await keepAwake(false);
+    $('pickArea').style.pointerEvents = '';
+    setMsg($('upMsg'), ng ? `${ok}件保存・${ng}件失敗（もう一度押すと失敗分だけ再送します）` : `${ok}件すべて保存しました`, ng ? 'ng' : 'ok');
+    state.files = state.files.filter(q => q.status !== 'done');
+    renderQueue();
+    loadRecent();
+  };
+
+  /* ---------- 一覧 ---------- */
+  async function loadRecent() {
+    try {
+      const r = await api('list');
+      $('rootLink').href = r.rootUrl;
+      $('recent').innerHTML = r.items.length ? r.items.map(x => `
+        <div class="item"><div class="row">
+          <a class="name" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>
+          <span class="meta">${fmtSize(x.size)}</span>
+        </div></div>`).join('') : '<div class="st">まだありません</div>';
+    } catch (e) {
+      $('recent').innerHTML = `<div class="st ng">${esc(e.message)}</div>`;
+    }
+  }
+  $('reloadBtn').onclick = loadRecent;
+
+  window.addEventListener('beforeunload', e => {
+    if (state.files.some(q => q.status === 'up')) { e.preventDefault(); e.returnValue = ''; }
+  });
+})();
+</script>
+</body>
+</html>

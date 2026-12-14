@@ -1,0 +1,12 @@
+{
+  "camera_name": "玄関",
+  "rtsp_url": "rtsp://admin:パスワード@192.168.1.50:554/11",
+  "gas_url": "https://script.google.com/macros/s/AKfycbwev3q-gHWQIZTnY1VpG-UNFER3z93yBVqxpVjVAgMG-sX5r6VepuJJRoz6jMp4qLUw5Q/exec",
+  "pin": "123456",
+  "segment_minutes": 10,
+  "drive_subfolder": "常時録画",
+  "record_audio": true,
+  "keep_local_after_upload": false,
+  "max_local_gb": 20,
+  "ffmpeg": "ffmpeg"
+}
