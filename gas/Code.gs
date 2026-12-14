@@ -1,5 +1,5 @@
 /**
- * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v3
+ * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v3.1
  *
  * 役割：
  *  - PIN認証（5回失敗で15分ロック）
@@ -9,8 +9,11 @@
  *      スマホから手動保存 : ieGeekCam録画/yyyy-MM-dd/
  *      PCの常時録画       : ieGeekCam録画/常時録画/yyyy-MM-dd/
  *      SDカードのコピー   : ieGeekCam録画/SDカード/yyyy-MM-dd/
- *      スマホから自動取り込み : ieGeekCam録画/_取り込み/ に同期アプリが置いた動画を
- *                           5分ごとに自動で日付フォルダへ仕分け（autoSortInbox）
+ *      スマホから自動取り込み :
+ *        ・保存先フォルダの直下に同期アプリが置いた動画 → 動かさずにそのままカレンダーに表示
+ *          （同期アプリが「消えた」と判断して再送しないよう、移動しない）
+ *          ファイル名の日時を使用　例）pp_20261215083108.mp4 → 12/15 08:31:08
+ *        ・_取り込み/ に置いた動画 → 5分ごとに日付フォルダへ移動（autoSortInbox）
  *  - カレンダー表示用：月ごとの件数（month）、日ごとの一覧（day）
  *  - 「常時録画」で始まるフォルダの古い日付フォルダを自動削除（既定14日。完全削除なのでゴミ箱で容量を食わない）
  *
@@ -18,6 +21,7 @@
  * 変更：スクリプトプロパティ
  *        PIN            … PIN
  *        RETENTION_DAYS … 常時録画を残す日数（0なら削除しない）
+ *        FOLDER_ID      … 保存先フォルダのID（自分で作ったフォルダを使うときはここにIDを貼る）
  */
 
 const PROP = PropertiesService.getScriptProperties();
@@ -64,7 +68,7 @@ function setup() {
 
 /* ===== エントリポイント ===== */
 function doGet() {
-  return json_({ ok: true, app: 'iegeek-drive-saver', v: 3 });
+  return json_({ ok: true, app: 'iegeek-drive-saver', v: 3.1 });
 }
 
 function doPost(e) {
@@ -182,11 +186,34 @@ function listRecent_() {
       });
     }
   });
+  looseFiles_().forEach(function (x) {
+    const f = x.file;
+    items.push({ name: f.getName(), size: f.getSize(), url: f.getUrl(), date: x.date,
+                 t: f.getDateCreated().getTime() });
+  });
   items.sort(function (a, b) { return b.t - a.t; });
   return { ok: true, rootUrl: root.getUrl(), items: items.slice(0, 30) };
 }
 
 /* ===== カレンダー ===== */
+// 保存先フォルダの直下に置かれた動画（同期アプリの送り先）を日付つきで返す
+const LOOSE_SOURCE = 'スマホ自動';
+function looseFiles_() {
+  const root = getRootFolder_();
+  const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
+  const out = [];
+  const fi = root.getFiles();
+  while (fi.hasNext()) {
+    const f = fi.next();
+    const mime = f.getMimeType();
+    if (!/^(video|image)\//.test(mime)) continue;
+    const shot = shotFromName_(f.getName()) || f.getDateCreated();
+    out.push({ file: f, date: Utilities.formatDate(shot, tz, 'yyyy-MM-dd'),
+               time: Utilities.formatDate(shot, tz, 'HH:mm:ss') });
+  }
+  return out;
+}
+
 const DATE_NAME_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // 保存元ごとの「日付フォルダの親」一覧：スマホ保存は直下、その他はサブフォルダ
@@ -229,6 +256,12 @@ function month_(ym) {
       days[n][src.name] = c;
     }
   });
+  looseFiles_().forEach(function (x) {
+    if (x.date.indexOf(ym) !== 0) return;
+    days[x.date] = days[x.date] || {};
+    days[x.date][LOOSE_SOURCE] = (days[x.date][LOOSE_SOURCE] || 0) + 1;
+  });
+  srcNames.push(LOOSE_SOURCE);
   const res = { ok: true, ym: ym, days: days, sources: srcNames };
   cache.put(ck, JSON.stringify(res), isPast ? 3600 : 120); // 今月は2分、過去月は1時間キャッシュ
   return res;
@@ -260,6 +293,12 @@ function day_(date) {
       }
     }
   });
+  looseFiles_().forEach(function (x) {
+    if (x.date !== date) return;
+    const f = x.file;
+    items.push({ id: f.getId(), name: f.getName(), size: f.getSize(), mime: f.getMimeType(),
+                 url: f.getUrl(), source: LOOSE_SOURCE, time: x.time });
+  });
   items.sort(function (a, b) { return a.time.localeCompare(b.time); });
   return { ok: true, date: date, items: items };
 }
@@ -272,15 +311,14 @@ function getInbox_() {
   finally { lock.releaseLock(); }
 }
 
-// 同期アプリが「_取り込み」に置いた動画・写真を、撮影日の日付フォルダへ移動
+// 「_取り込み」に置かれた動画・写真を、撮影日の日付フォルダへ移動（移動してよい場合用）
 function autoSortInbox() {
-  const inbox = getInbox_();
   const root = getRootFolder_();
   const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
   const cache = CacheService.getScriptCache();
   const started = Date.now();
-  const fi = inbox.getFiles();
   let moved = 0;
+  const fi = getInbox_().getFiles();
   while (fi.hasNext()) {
     if (Date.now() - started > 4 * 60 * 1000) break; // 実行時間の上限対策（残りは次回）
     const f = fi.next();
