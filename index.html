@@ -96,6 +96,8 @@
   .del{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:10px;background:transparent;
     border:1px solid #475569;color:var(--ng);font-size:16px;line-height:1}
   .del:hover{border-color:var(--ng);background:rgba(248,113,113,.1)}
+  .ver{font-size:11px;color:#64748b;margin-top:2px;font-variant-numeric:tabular-nums}
+  .ver.warn{color:var(--warn)}
   .gbtn{display:flex;justify-content:center;min-height:44px;margin-top:14px}
   .who{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub);margin:8px 0 0}
   .who b{color:var(--text);font-weight:600;word-break:break-all}
@@ -130,6 +132,7 @@
 <header>
   <div class="row"><h1>📹 ieGeek録画 → ドライブ</h1><a class="mlink" href="manual.html">📖 説明書</a></div>
   <p>カメラの録画をドライブに保存して、カレンダーで見返せます</p>
+  <div class="ver" id="verLabel">画面 v5.1 ／ サーバー 確認中…</div>
 </header>
 
 <main>
@@ -262,6 +265,8 @@
   'use strict';
   const CHUNK = 8 * 1024 * 1024; // 8MB（256KBの倍数）
   const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwev3q-gHWQIZTnY1VpG-UNFER3z93yBVqxpVjVAgMG-sX5r6VepuJJRoz6jMp4qLUw5Q/exec';
+  const APP_VERSION = '5.1';      // この画面（index.html）のバージョン
+  const NEED_SERVER = 5;          // 必要なサーバー（GAS）のバージョン
   const SD_SUBFOLDER = 'SDカード';
   const SEG_MIN = 10; // 常時録画の1ファイルの長さ（分）
   const MEDIA_EXT = /\.(mp4|mov|avi|mkv|ts|264|h264|265|h265|hevc|jpe?g|png)$/i;
@@ -336,7 +341,9 @@
     try {
       const r = await (await fetch(state.url)).json();
       clientId = r.clientId || '';
+      showVersion(r.v);
     } catch (e) {
+      showVersion(null);
       setMsg($('loginMsg'), 'サーバーに接続できません。時間をおいて開き直してください', 'ng'); return;
     }
     if (!clientId) { setMsg($('loginMsg'), '管理者がGoogleログインの設定（GOOGLE_CLIENT_ID）をまだ行っていません', 'ng'); return; }
@@ -348,6 +355,14 @@
     const saved = sessionStorage.getItem('iegeek_idtoken');
     if (saved && tokenAlive(saved)) onCredential({ credential: saved });
     else google.accounts.id.prompt();
+  }
+  function showVersion(serverV) {
+    const el = $('verLabel');
+    const sv = serverV == null ? '接続できません' : 'v' + serverV;
+    el.textContent = `画面 v${APP_VERSION} ／ サーバー ${sv}`;
+    const old = serverV != null && Number(serverV) < NEED_SERVER;
+    el.classList.toggle('warn', serverV == null || old);
+    if (old) el.textContent += '（GASを「新バージョン」でデプロイしてください）';
   }
   function tokenAlive(t) {
     try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 > Date.now() + 60000; }
