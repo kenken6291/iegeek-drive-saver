@@ -75,7 +75,7 @@
 <header>
   <a class="back" href="./">‹ アプリに戻る</a>
   <h1>📖 取扱説明書</h1>
-  <p>ieGeek録画ドライブ保存（v3）｜ieGeekカメラの録画をGoogleドライブに集めて、カレンダーで見返すツール</p>
+  <p>ieGeek録画ドライブ保存（v4）｜ieGeekカメラの録画をGoogleドライブに集めて、カレンダーで見返すツール</p>
 </header>
 
 <nav><div class="in">
@@ -189,6 +189,13 @@
     </li>
     <li>もう一度録画し、5〜10分後にカレンダーに出れば設定完了です。</li>
   </ol>
+  <h3>カレンダーに載る日時</h3>
+  <p>ファイル名の日時は「スマホに保存した時刻」なので、SDカードの映像を再生しながら録画した場合などは実際の撮影日と違います。このツールは<b>映像の左上に写っている日時をAI（Gemini）で読み取り</b>、その日時でカレンダーに並べます。</p>
+  <ul>
+    <li>読み取りは5分ごとに自動で行います（ドライブが動画のサムネイルを作るまで少しかかります）。</li>
+    <li>読み取るまでは保存した時刻で仮に表示され、一覧に「⏳映像の時刻を読み取り中」と出ます。読み取れると「📷映像の時刻」に変わります。</li>
+    <li>動画ファイルそのものは変更しません（名前も場所もそのまま）。</li>
+  </ul>
   <div class="note">アプリの「録画」ボタンを押す操作だけは手動です。カメラが動きを検知したときの映像まで自動で残したい場合は「<a href="#s7">7. 常時録画</a>」を使ってください。</div>
 </section>
 
@@ -302,18 +309,21 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
     <tr><th>名前</th><th>内容</th></tr>
     <tr><td><code>PIN</code></td><td>ログイン用のPIN。書き換えるとすぐ反映されます</td></tr>
     <tr><td><code>RETENTION_DAYS</code></td><td>常時録画を残す日数（既定14、0で削除しない）</td></tr>
+    <tr><td><code>GEMINI_API_KEY</code></td><td>映像の日時を読み取るGemini APIキー（必須）</td></tr>
+    <tr><td><code>GEMINI_MODEL</code></td><td>使うモデル（省略時 gemini-flash-latest）</td></tr>
     <tr><td><code>FOLDER_ID</code></td><td>保存先フォルダのID（自動。フォルダ名はドライブ上で変えてOK）</td></tr>
   </table>
   <h3>トリガー（自動で登録）</h3>
   <ul>
     <li><code>autoSortInbox</code>：5分ごと。「_取り込み」の動画を日付フォルダへ仕分け</li>
     <li><code>cleanupOld</code>：毎日4時台。古い常時録画を完全削除</li>
+    <li><code>scanVideoTimes</code>：5分ごと。映像に写っている日時を読み取って <code>_system/映像時刻.json</code> に記録（全部読み直すときは <code>resetVideoTimes</code> を実行）</li>
   </ul>
   <h3>Code.gs を更新したら</h3>
   <ol>
     <li><code>setup()</code> を実行（トリガーを登録し直します）</li>
     <li>デプロイを管理 → 編集 → バージョン「新バージョン」→ デプロイ（URLは変わりません）</li>
-    <li>URLをブラウザで開き <code>"v":3</code> と出るか確認</li>
+    <li>URLをブラウザで開き <code>"v":4</code> と出るか確認</li>
   </ol>
   <h3>エラーの目安</h3>
   <table>
@@ -325,7 +335,7 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
 </section>
 
 </main>
-<footer>ieGeek録画ドライブ保存 v3 ｜ kenken6291</footer>
+<footer>ieGeek録画ドライブ保存 v4 ｜ kenken6291</footer>
 <a class="totop" href="#" aria-label="ページの先頭へ">↑</a>
 </body>
 </html>

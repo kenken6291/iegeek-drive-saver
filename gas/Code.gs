@@ -1,5 +1,5 @@
 /**
- * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v3.2
+ * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v4
  *
  * 役割：
  *  - PIN認証（5回失敗で15分ロック）
@@ -12,7 +12,9 @@
  *      スマホから自動取り込み :
  *        ・保存先フォルダの直下に同期アプリが置いた動画 → 動かさずにそのままカレンダーに表示
  *          （同期アプリが「消えた」と判断して再送しないよう、移動しない）
- *          ファイル名の日時を使用　例）pp_20261215083108.mp4 → 12/15 08:31:08
+ *          日時は「映像に写っている日時（左上の焼き込み文字）」をGeminiで読み取って使う
+ *          （ファイル名の日時は“保存した時刻”なので、読み取れるまでの仮の日時としてだけ使う）
+ *          結果は _system/映像時刻.json に記録（動画ファイル自体は一切変更しない）
  *        ・_取り込み/ に置いた動画 → 5分ごとに日付フォルダへ移動（autoSortInbox）
  *  - カレンダー表示用：月ごとの件数（month）、日ごとの一覧（day）
  *  - 「常時録画」で始まるフォルダの古い日付フォルダを自動削除（既定14日。完全削除なのでゴミ箱で容量を食わない）
@@ -22,6 +24,8 @@
  *        PIN            … PIN
  *        RETENTION_DAYS … 常時録画を残す日数（0なら削除しない）
  *        FOLDER_ID      … 使いません（保存先は下の ROOT_FOLDER_ID で固定）
+ *        GEMINI_API_KEY … 映像の日時を読み取るためのGemini APIキー（必須）
+ *        GEMINI_MODEL   … 使うモデル（省略時 gemini-flash-latest）
  */
 
 const PROP = PropertiesService.getScriptProperties();
@@ -39,6 +43,9 @@ const MAX_FAIL = 5;
 const LOCK_SEC = 15 * 60;
 const DEFAULT_RETENTION_DAYS = 14;
 const INBOX_NAME = '_取り込み';
+const SYSTEM_NAME = '_system';
+const OSD_INDEX_NAME = '映像時刻.json';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 
 /* ===== 初回セットアップ ===== */
 function setup() {
@@ -63,15 +70,22 @@ function setup() {
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('autoSortInbox').timeBased().everyMinutes(5).create();
 
+  // 5分ごとに映像の日時を読み取り
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return t.getHandlerFunction() === 'scanVideoTimes'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('scanVideoTimes').timeBased().everyMinutes(5).create();
+
   Logger.log('PIN: ' + PROP.getProperty('PIN'));
   Logger.log('保存先フォルダ: ' + folder.getUrl());
   Logger.log('常時録画の保持日数: ' + PROP.getProperty('RETENTION_DAYS'));
   Logger.log('自動取り込みフォルダ: ' + getInbox_().getUrl());
+  Logger.log('Gemini APIキー: ' + (PROP.getProperty('GEMINI_API_KEY') ? '設定済み' : '★未設定（映像の日時を読めません）'));
 }
 
 /* ===== エントリポイント ===== */
 function doGet() {
-  return json_({ ok: true, app: 'iegeek-drive-saver', v: 3.2 });
+  return json_({ ok: true, app: 'iegeek-drive-saver', v: 4 });
 }
 
 function doPost(e) {
@@ -204,15 +218,24 @@ const LOOSE_SOURCE = 'スマホ自動';
 function looseFiles_() {
   const root = getRootFolder_();
   const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
+  const idx = loadOsdIndex_().data;
   const out = [];
   const fi = root.getFiles();
   while (fi.hasNext()) {
     const f = fi.next();
     const mime = f.getMimeType();
     if (!/^(video|image)\//.test(mime)) continue;
-    const shot = shotFromName_(f.getName()) || f.getDateCreated();
-    out.push({ file: f, date: Utilities.formatDate(shot, tz, 'yyyy-MM-dd'),
-               time: Utilities.formatDate(shot, tz, 'HH:mm:ss') });
+    const saved = shotFromName_(f.getName()) || f.getDateCreated();
+    const rec = idx[f.getId()];
+    if (rec && rec.t) {
+      // 映像に写っている日時（"yyyy-MM-dd HH:mm:ss"）
+      out.push({ file: f, date: rec.t.slice(0, 10), time: rec.t.slice(11, 19), osd: true,
+                 saved: Utilities.formatDate(saved, tz, 'yyyy-MM-dd HH:mm') });
+    } else {
+      out.push({ file: f, date: Utilities.formatDate(saved, tz, 'yyyy-MM-dd'),
+                 time: Utilities.formatDate(saved, tz, 'HH:mm:ss'), osd: false,
+                 saved: Utilities.formatDate(saved, tz, 'yyyy-MM-dd HH:mm') });
+    }
   }
   return out;
 }
@@ -300,10 +323,138 @@ function day_(date) {
     if (x.date !== date) return;
     const f = x.file;
     items.push({ id: f.getId(), name: f.getName(), size: f.getSize(), mime: f.getMimeType(),
-                 url: f.getUrl(), source: LOOSE_SOURCE, time: x.time });
+                 url: f.getUrl(), source: LOOSE_SOURCE, time: x.time,
+                 osd: x.osd, saved: x.saved });
   });
   items.sort(function (a, b) { return a.time.localeCompare(b.time); });
   return { ok: true, date: date, items: items };
+}
+
+/* ===== 映像に写っている日時の読み取り（トリガーで5分ごと） ===== */
+// 記録ファイル _system/映像時刻.json … { ファイルID: { t:'yyyy-MM-dd HH:mm:ss', tries:回数, at:記録日時 } }
+function systemFolder_() {
+  return getChildFolder_(getRootFolder_(), SYSTEM_NAME);
+}
+
+function loadOsdIndex_() {
+  const it = systemFolder_().getFilesByName(OSD_INDEX_NAME);
+  if (!it.hasNext()) return { file: null, data: {} };
+  const f = it.next();
+  try { return { file: f, data: JSON.parse(f.getBlob().getDataAsString('UTF-8') || '{}') }; }
+  catch (e) { return { file: f, data: {} }; }
+}
+
+function saveOsdIndex_(ix) {
+  const text = JSON.stringify(ix.data);
+  if (ix.file) ix.file.setContent(text);
+  else ix.file = systemFolder_().createFile(OSD_INDEX_NAME, text, 'application/json');
+}
+
+// 未読み取りの動画を探して、映像の日時を読み取る
+function scanVideoTimes() {
+  const key = PROP.getProperty('GEMINI_API_KEY');
+  if (!key) { Logger.log('GEMINI_API_KEY が未設定です'); return; }
+  const cache = CacheService.getScriptCache();
+  if (cache.get('osd_running')) return; // 前回の実行がまだ動いている
+  cache.put('osd_running', '1', 330);
+  try {
+    const ix = loadOsdIndex_();
+    const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
+    const started = Date.now();
+    const fi = getRootFolder_().getFiles();
+    let changed = false, done = 0;
+    while (fi.hasNext()) {
+      if (Date.now() - started > 4 * 60 * 1000 || done >= 40) break; // 残りは次回
+      const f = fi.next();
+      if (!/^video\//.test(f.getMimeType())) continue;
+      const id = f.getId();
+      const rec = ix.data[id] || { tries: 0 };
+      if (rec.t || rec.tries >= 6) continue; // 読み取り済み or 何度やってもダメ
+      rec.tries++;
+      rec.at = new Date().toISOString();
+      done++;
+      try {
+        const img = videoThumbnail_(id);
+        if (!img) { rec.note = 'サムネイル未作成'; ix.data[id] = rec; changed = true; continue; }
+        const t = readOsdTime_(img, key);
+        if (t) {
+          rec.t = t; delete rec.note;
+          // 保存日の月と映像の月、両方のカレンダーを更新
+          const saved = shotFromName_(f.getName()) || f.getDateCreated();
+          cache.remove('month_' + Utilities.formatDate(saved, tz, 'yyyy-MM'));
+          cache.remove('month_' + t.slice(0, 7));
+        } else {
+          rec.note = '日時を読み取れず';
+        }
+      } catch (e) {
+        rec.note = String(e.message || e).slice(0, 120);
+      }
+      ix.data[id] = rec;
+      changed = true;
+    }
+    if (changed) saveOsdIndex_(ix);
+    if (done) Logger.log('映像の日時読み取り: ' + done + '件を処理');
+  } finally {
+    cache.remove('osd_running');
+  }
+}
+
+// 手動で全部読み直したいとき（記録を消してから実行）
+function resetVideoTimes() {
+  const ix = loadOsdIndex_();
+  ix.data = {};
+  saveOsdIndex_(ix);
+  Logger.log('記録を消しました。scanVideoTimes を実行してください');
+}
+
+// Driveが作る動画のサムネイル（映像の1コマ）を大きめのサイズで取得
+function videoThumbnail_(fileId) {
+  const token = ScriptApp.getOAuthToken();
+  const meta = UrlFetchApp.fetch(
+    'https://www.googleapis.com/drive/v3/files/' + fileId + '?fields=thumbnailLink,hasThumbnail',
+    { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (meta.getResponseCode() === 200) {
+    const link = JSON.parse(meta.getContentText()).thumbnailLink;
+    if (link) {
+      const big = link.replace(/=s\d+$/, '=s1600');
+      const r = UrlFetchApp.fetch(big, { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+      if (r.getResponseCode() === 200 && /^image\//.test(r.getBlob().getContentType() || '')) return r.getBlob();
+    }
+  }
+  try { return DriveApp.getFileById(fileId).getThumbnail(); } catch (e) { return null; }
+}
+
+// Geminiで画像に焼き込まれた日時を読む → 'yyyy-MM-dd HH:mm:ss' または null
+function readOsdTime_(blob, key) {
+  const model = PROP.getProperty('GEMINI_MODEL') || DEFAULT_GEMINI_MODEL;
+  const prompt = 'これは防犯カメラの映像の1コマです。画面の隅（多くは左上）に焼き込まれている撮影日時の文字を読み取り、' +
+    'YYYY-MM-DD HH:MM:SS の形式だけを1行で返してください。日時の文字が無い・読めない場合は NONE とだけ返してください。';
+  const body = {
+    contents: [{ parts: [
+      { inline_data: { mime_type: blob.getContentType() || 'image/jpeg', data: Utilities.base64Encode(blob.getBytes()) } },
+      { text: prompt }
+    ] }]
+  };
+  const r = UrlFetchApp.fetch(
+    'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+    { method: 'post', contentType: 'application/json', payload: JSON.stringify(body),
+      headers: { 'x-goog-api-key': key }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Gemini ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 80));
+  const j = JSON.parse(r.getContentText());
+  const text = ((((j.candidates || [])[0] || {}).content || {}).parts || [])
+    .map(function (p) { return p.text || ''; }).join(' ');
+  return parseOsdText_(text);
+}
+
+// 読み取った文字から日時を取り出して検証
+function parseOsdText_(text) {
+  const m = String(text).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .match(/(20\d{2})[-\/.年]\s*(\d{1,2})[-\/.月]\s*(\d{1,2})日?\s+(\d{1,2}):(\d{2}):(\d{2})/);
+  if (!m) return null;
+  const p = function (n) { return ('0' + n).slice(-2); };
+  const y = +m[1], mo = +m[2], d = +m[3], h = +m[4], mi = +m[5], se = +m[6];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return null;
+  return y + '-' + p(mo) + '-' + p(d) + ' ' + p(h) + ':' + p(mi) + ':' + p(se);
 }
 
 /* ===== スマホからの自動取り込み（トリガーで5分ごと） ===== */

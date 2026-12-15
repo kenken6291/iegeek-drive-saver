@@ -417,7 +417,7 @@
       <div class="item" data-i="${i}">
         <span class="time">${x.time.slice(0,5)}</span>
         <span class="src" style="background:${colorOf(x.source)}">${esc(x.source)}</span>
-        <span class="nm">${esc(x.name)}</span>
+        <span class="nm">${esc(x.name)}${x.saved ? `<br><small>${x.osd ? '📷映像の時刻' : '⏳映像の時刻を読み取り中'}・保存 ${esc(x.saved.slice(5).replace('-', '/'))}</small>` : ''}</span>
         <span class="meta">${fmtSize(x.size)}</span>
       </div>`).join('');
     document.querySelectorAll('#timelines b, #fileList .item').forEach(el =>
@@ -430,7 +430,7 @@
     const x = cal.items[i];
     if (!x) return;
     pIdx = i;
-    $('pTitle').textContent = `${x.time}　${x.source}`;
+    $('pTitle').textContent = `${cal.sel.slice(5).replace('-', '/')} ${x.time}　${x.source}${x.osd ? '（映像の時刻）' : ''}`;
     $('pFrame').src = `https://drive.google.com/file/d/${encodeURIComponent(x.id)}/preview`;
     $('pOpen').href = x.url;
     $('pPrev').disabled = i <= 0;
