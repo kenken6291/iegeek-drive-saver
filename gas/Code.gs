@@ -1,8 +1,11 @@
 /**
- * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v4.1
+ * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v5
  *
  * 役割：
- *  - PIN認証（5回失敗で15分ロック）
+ *  - Googleログイン認証：管理者（OWNER_EMAIL）と、管理者が許可したメンバーだけが使える
+ *      権限 owner … 全部＋メンバー管理 ／ edit … 閲覧＋保存・削除 ／ view … 閲覧（カレンダー・再生）のみ
+ *      メンバーを追加すると「監視カメラ」フォルダの閲覧権限も付与（再生に必要・通知メールなし）
+ *  - PIN認証（PC用スクリプト sdcopy.py / recorder.py 専用。アップロードだけ可能。5回失敗で15分ロック）
  *  - Google Drive の「再開可能アップロード」セッションを発行
  *    → 動画本体はブラウザ／PCから Drive へ直接分割送信（GASの50MB制限を回避）
  *  - 保存先
@@ -22,7 +25,9 @@
  *
  * 初回：setup() を1回実行 → ログに PIN とフォルダURL が出る（毎日の自動削除トリガーも登録）
  * 変更：スクリプトプロパティ
- *        PIN            … PIN
+ *        GOOGLE_CLIENT_ID … GoogleログインのOAuthクライアントID（必須）
+ *        MEMBERS        … 許可したメンバー（画面の「メンバー」タブで管理。手で編集しない）
+ *        PIN            … PC用スクリプトのPIN
  *        RETENTION_DAYS … 常時録画を残す日数（0なら削除しない）
  *        FOLDER_ID      … 使いません（保存先は下の ROOT_FOLDER_ID で固定）
  *        GEMINI_API_KEY … 映像の日時を読み取るためのGemini APIキー（必須）
@@ -30,6 +35,9 @@
  */
 
 const PROP = PropertiesService.getScriptProperties();
+// このサイトの管理者。この人と、この人が許可したGoogleアカウントだけが使える
+const OWNER_EMAIL = 'aksaginuma@gmail.com';
+const ROLE_RANK = { view: 1, edit: 2, owner: 3 };
 const ROOT_FOLDER_NAME = 'ieGeekCam録画';
 // 監視カメラの動画フォルダ（同期アプリの送り先）。ここを保存先として使う
 // https://drive.google.com/drive/folders/1tH6DPo5RCV05DcGN8WeGXLLzFGPmuDdX
@@ -77,7 +85,9 @@ function setup() {
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('scanVideoTimes').timeBased().everyMinutes(5).create();
 
-  Logger.log('PIN: ' + PROP.getProperty('PIN'));
+  Logger.log('管理者: ' + OWNER_EMAIL + '（GASの実行アカウント: ' + Session.getEffectiveUser().getEmail() + '）');
+  Logger.log('GoogleクライアントID: ' + (PROP.getProperty('GOOGLE_CLIENT_ID') ? '設定済み' : '★未設定（ログインできません）'));
+  Logger.log('PIN（PC用）: ' + PROP.getProperty('PIN'));
   Logger.log('保存先フォルダ: ' + folder.getUrl());
   Logger.log('常時録画の保持日数: ' + PROP.getProperty('RETENTION_DAYS'));
   Logger.log('自動取り込みフォルダ: ' + getInbox_().getUrl());
@@ -85,8 +95,10 @@ function setup() {
 }
 
 /* ===== エントリポイント ===== */
+// ログイン画面の準備用（クライアントIDは公開されても問題ない値）
 function doGet() {
-  return json_({ ok: true, app: 'iegeek-drive-saver', v: 4.1 });
+  return json_({ ok: true, app: 'iegeek-drive-saver', v: 5,
+                 clientId: PROP.getProperty('GOOGLE_CLIENT_ID') || '' });
 }
 
 function doPost(e) {
@@ -97,21 +109,158 @@ function doPost(e) {
     return json_({ ok: false, error: 'リクエスト形式が不正です' });
   }
   try {
-    const auth = checkPin_(req.pin);
-    if (!auth.ok) return json_(auth);
+    const who = authenticate_(req);
+    if (!who.ok) return json_(who);
+
+    // 操作ごとに必要な権限
+    const need = { auth: 'view', list: 'view', month: 'view', day: 'view',
+                   init: 'edit', 'delete': 'edit',
+                   members: 'owner', addMember: 'owner', removeMember: 'owner' }[req.action];
+    if (!need) return json_({ ok: false, error: '不明な操作です' });
+    if (who.via === 'pin') {
+      if (req.action !== 'auth' && req.action !== 'init') {
+        return json_({ ok: false, code: 'forbidden', error: 'PINではアップロードしかできません' });
+      }
+    } else if ((ROLE_RANK[who.role] || 0) < ROLE_RANK[need]) {
+      return json_({ ok: false, code: 'forbidden', error: 'この操作の権限がありません' });
+    }
 
     switch (req.action) {
-      case 'auth': return json_({ ok: true, rootUrl: getRootFolder_().getUrl() });
+      case 'auth': return json_({ ok: true, rootUrl: getRootFolder_().getUrl(),
+                                  email: who.email, role: who.role, owner: OWNER_EMAIL });
       case 'init': return json_(initUpload_(req));
       case 'list': return json_(listRecent_());
       case 'month': return json_(month_(req.ym));
       case 'day':  return json_(day_(req.date));
       case 'delete': return json_(deleteFile_(req.id));
-      default:     return json_({ ok: false, error: '不明な操作です' });
+      case 'members': return json_(listMembers_());
+      case 'addMember': return json_(addMember_(req.email, req.role));
+      case 'removeMember': return json_(removeMember_(req.email));
     }
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+/* ===== 認証（Googleログイン／PC用PIN） ===== */
+function authenticate_(req) {
+  if (req.idToken) {
+    const v = verifyIdToken_(req.idToken);
+    if (!v.ok) return v;
+    const role = roleOf_(v.email);
+    if (!role) {
+      return { ok: false, code: 'not_member', email: v.email,
+               error: 'このGoogleアカウント（' + v.email + '）には利用の許可がありません。' +
+                      OWNER_EMAIL + ' に許可を依頼してください。' };
+    }
+    return { ok: true, email: v.email, role: role, via: 'google' };
+  }
+  if (req.pin !== undefined && req.pin !== null && req.pin !== '') {
+    const r = checkPin_(req.pin);
+    if (!r.ok) return r;
+    return { ok: true, email: '(PC)', role: 'edit', via: 'pin' };
+  }
+  return { ok: false, code: 'login', error: 'Googleアカウントでログインしてください' };
+}
+
+// GoogleのIDトークンを検証してメールアドレスを返す（結果は数分キャッシュ）
+function verifyIdToken_(token) {
+  const clientId = PROP.getProperty('GOOGLE_CLIENT_ID');
+  if (!clientId) return { ok: false, code: 'setup', error: '管理者がGOOGLE_CLIENT_IDを設定していません' };
+  const cache = CacheService.getScriptCache();
+  const ck = 'tok_' + Utilities.base64EncodeWebSafe(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)).slice(0, 40);
+  const hit = cache.get(ck);
+  if (hit) return { ok: true, email: hit };
+
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
+                              { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return { ok: false, code: 'login', error: 'ログインの有効期限が切れました。もう一度ログインしてください' };
+  const j = JSON.parse(r.getContentText());
+  const now = Math.floor(Date.now() / 1000);
+  const issOk = j.iss === 'accounts.google.com' || j.iss === 'https://accounts.google.com';
+  if (j.aud !== clientId || !issOk || String(j.email_verified) !== 'true' || Number(j.exp) <= now) {
+    return { ok: false, code: 'login', error: 'ログイン情報を確認できませんでした。もう一度ログインしてください' };
+  }
+  const email = String(j.email).toLowerCase();
+  cache.put(ck, email, Math.max(1, Math.min(300, Number(j.exp) - now)));
+  return { ok: true, email: email };
+}
+
+function loadMembers_() {
+  try { return JSON.parse(PROP.getProperty('MEMBERS') || '{}'); } catch (e) { return {}; }
+}
+
+function roleOf_(email) {
+  email = String(email || '').toLowerCase();
+  if (email === OWNER_EMAIL.toLowerCase()) return 'owner';
+  const m = loadMembers_()[email];
+  return m && ROLE_RANK[m.role] ? m.role : null;
+}
+
+/* ===== メンバー管理（管理者だけ） ===== */
+function listMembers_() {
+  const m = loadMembers_();
+  const list = Object.keys(m).sort().map(function (e) {
+    return { email: e, role: m[e].role, added: m[e].added || '', shared: !!m[e].permId };
+  });
+  return { ok: true, owner: OWNER_EMAIL, members: list };
+}
+
+function addMember_(email, role) {
+  email = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('メールアドレスの形式が正しくありません');
+  if (email === OWNER_EMAIL.toLowerCase()) throw new Error('管理者は最初から使えます');
+  if (role !== 'view' && role !== 'edit') throw new Error('権限の指定が不正です');
+  const m = loadMembers_();
+  const rec = m[email] || { added: new Date().toISOString() };
+  rec.role = role;
+  let warning = '';
+  if (!rec.permId) {
+    try { rec.permId = shareFolder_(email); }
+    catch (e) { warning = '（フォルダの共有に失敗：' + String(e.message || e).slice(0, 80) + '。再生できない場合があります）'; }
+  }
+  m[email] = rec;
+  PROP.setProperty('MEMBERS', JSON.stringify(m));
+  return { ok: true, email: email, role: role, warning: warning };
+}
+
+function removeMember_(email) {
+  email = String(email || '').trim().toLowerCase();
+  const m = loadMembers_();
+  if (!m[email]) throw new Error('メンバーに登録されていません');
+  let warning = '';
+  try { unshareFolder_(email, m[email].permId); }
+  catch (e) { warning = '（フォルダの共有解除に失敗：' + String(e.message || e).slice(0, 80) + '）'; }
+  delete m[email];
+  PROP.setProperty('MEMBERS', JSON.stringify(m));
+  return { ok: true, email: email, warning: warning };
+}
+
+// 監視カメラフォルダを閲覧のみで共有（通知メールは送らない）→ 権限IDを返す
+function shareFolder_(email) {
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + ROOT_FOLDER_ID +
+      '/permissions?sendNotificationEmail=false&supportsAllDrives=true&fields=id', {
+    method: 'post', contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ type: 'user', role: 'reader', emailAddress: email }),
+    muteHttpExceptions: true
+  });
+  if (r.getResponseCode() !== 200) throw new Error(r.getResponseCode() + ' ' + r.getContentText().slice(0, 100));
+  return JSON.parse(r.getContentText()).id;
+}
+
+function unshareFolder_(email, permId) {
+  if (permId) {
+    const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + ROOT_FOLDER_ID +
+        '/permissions/' + encodeURIComponent(permId) + '?supportsAllDrives=true', {
+      method: 'delete', headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      muteHttpExceptions: true
+    });
+    if (r.getResponseCode() === 204 || r.getResponseCode() === 404) return;
+    throw new Error(r.getResponseCode() + ' ' + r.getContentText().slice(0, 100));
+  }
+  getRootFolder_().removeViewer(email);
 }
 
 /* ===== PIN認証（失敗回数ロック付き） ===== */

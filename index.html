@@ -96,6 +96,20 @@
   .del{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:10px;background:transparent;
     border:1px solid #475569;color:var(--ng);font-size:16px;line-height:1}
   .del:hover{border-color:var(--ng);background:rgba(248,113,113,.1)}
+  .gbtn{display:flex;justify-content:center;min-height:44px;margin-top:14px}
+  .who{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub);margin:8px 0 0}
+  .who b{color:var(--text);font-weight:600;word-break:break-all}
+  .who button{width:auto;margin:0;padding:5px 12px;font-size:13px}
+  .badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:8px;background:#334155;color:var(--text);margin-left:4px}
+  body.ro .del, body.ro #pDel, body.ro [data-tab=save]{display:none!important}
+  body:not(.owner) [data-tab=members]{display:none!important}
+  .mform{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+  .mform select{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--in);color:var(--text);font-size:15px}
+  .mform button{grid-column:1/-1;margin-top:4px}
+  .mrow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0}
+  .mrow:first-child{border-top:0}
+  .mrow .em{flex:1;word-break:break-all;font-size:14px}
+  .mrow select{padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--in);color:var(--text);font-size:13px}
   .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);
     background:#111827;border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;
     font-size:14px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.5)}
@@ -119,20 +133,24 @@
 </header>
 
 <main>
-  <!-- 接続 -->
+  <!-- ログイン -->
   <section class="card" id="setupCard">
-    <h2>接続設定</h2>
-    <label for="gasUrl">GASのウェブアプリURL（/exec で終わるURL）</label>
-    <input type="url" id="gasUrl" placeholder="https://script.google.com/macros/s/xxxx/exec">
-    <label for="pin">PIN</label>
-    <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" placeholder="setup()で表示された数字">
-    <button id="loginBtn">接続する</button>
+    <h2>🔒 ログイン</h2>
+    <p class="st" style="font-size:14px;margin:0">このサイトは、管理者（aksaginuma@gmail.com）が許可したGoogleアカウントだけが使えます。</p>
+    <div class="gbtn" id="gbtn"></div>
     <div class="msg" id="loginMsg"></div>
+    <button class="sub hidden" id="otherBtn">別のGoogleアカウントでログイン</button>
   </section>
+
+  <div class="who hidden" id="whoBar">
+    <span>👤 <b id="whoEmail"></b><span class="badge" id="whoRole"></span></span>
+    <button class="sub" id="logoutBtn">ログアウト</button>
+  </div>
 
   <div class="tabs hidden" id="tabs">
     <button data-tab="cal" class="on">📅 カレンダー</button>
     <button data-tab="save">⬆️ 保存する</button>
+    <button data-tab="members">👥 メンバー</button>
   </div>
 
   <!-- ========== カレンダー ========== -->
@@ -154,6 +172,26 @@
       <div class="hours" id="hours"></div>
       <div class="fl" id="fileList"></div>
       <button class="sub more hidden" id="moreBtn"></button>
+    </section>
+  </div>
+
+  <!-- ========== メンバー（管理者だけ） ========== -->
+  <div id="tab-members" class="hidden">
+    <section class="card">
+      <h2>メンバーを追加</h2>
+      <div class="mform">
+        <div><label for="mEmail">Googleアカウントのメールアドレス</label>
+          <input type="text" id="mEmail" inputmode="email" autocomplete="off" placeholder="example@gmail.com"></div>
+        <div><label for="mRole">できること</label>
+          <select id="mRole"><option value="view">見るだけ</option><option value="edit">見る＋保存・削除</option></select></div>
+        <button id="mAdd">許可する</button>
+      </div>
+      <div class="msg" id="mMsg"></div>
+      <div class="st">追加した人には「監視カメラ」フォルダの閲覧権限も付きます（動画の再生に必要・通知メールは送りません）。外すと閲覧権限も取り消します。</div>
+    </section>
+    <section class="card">
+      <h2>許可しているアカウント</h2>
+      <div id="mList"><div class="st">読み込み中…</div></div>
     </section>
   </div>
 
@@ -184,7 +222,6 @@
       <div id="recent"><div class="st">読み込み中…</div></div>
       <div class="toprow" style="margin-top:12px">
         <button class="sub" id="reloadBtn">一覧を更新</button>
-        <button class="sub" id="logoutBtn">接続を解除</button>
       </div>
     </section>
 
@@ -215,10 +252,11 @@
     <div class="nav">
       <button class="sub" id="pDel" style="color:var(--ng);border-color:var(--ng)">🗑 この動画を削除</button>
     </div>
-    <div class="st" style="text-align:center">再生できないときは、このブラウザでドライブの持ち主のGoogleアカウントにログインしてください</div>
+    <div class="st" style="text-align:center">再生できないときは、このブラウザで許可されたGoogleアカウントにGoogleドライブでもログインしてください</div>
   </div>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
 (() => {
   'use strict';
@@ -233,7 +271,8 @@
   const SKIP_DIR = /(^|\/)(System Volume Information|\$RECYCLE\.BIN|\.Trashes|\.Spotlight-V100|\.fseventsd|LOST\.DIR)(\/|$)/i;
 
   const $ = id => document.getElementById(id);
-  const state = { url: '', pin: '', files: [] };
+  const state = { url: DEFAULT_GAS_URL, idToken: '', email: '', role: '', files: [] };
+  const ROLE_LABEL = { owner: '管理者', edit: '見る＋保存・削除', view: '見るだけ' };
 
   /* ---------- 共通 ---------- */
   const pad = n => String(n).padStart(2, '0');
@@ -246,44 +285,82 @@
     const res = await fetch(state.url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // プリフライト回避
-      body: JSON.stringify({ action, pin: state.pin, ...extra })
+      body: JSON.stringify({ action, idToken: state.idToken, ...extra })
     });
     const data = await res.json();
-    if (!data.ok) throw new Error(data.error || '失敗しました');
+    if (!data.ok) {
+      if (data.code === 'login' || data.code === 'not_member') showLogin(data.error, data.code);
+      const err = new Error(data.error || '失敗しました'); err.code = data.code; throw err;
+    }
     return data;
   }
 
-  /* ---------- 接続 ---------- */
-  $('gasUrl').value = localStorage.getItem('iegeek_gas_url') || DEFAULT_GAS_URL;
-  const savedPin = sessionStorage.getItem('iegeek_pin');
+  /* ---------- Googleログイン ---------- */
+  let clientId = '';
+  function showLogin(msg, code) {
+    state.idToken = ''; sessionStorage.removeItem('iegeek_idtoken');
+    document.body.classList.remove('ro', 'owner');
+    $('setupCard').classList.remove('hidden');
+    ['tabs', 'whoBar', 'tab-cal', 'tab-save', 'tab-members'].forEach(id => $(id).classList.add('hidden'));
+    if (msg) setMsg($('loginMsg'), msg, 'ng');
+    $('otherBtn').classList.toggle('hidden', code !== 'not_member');
+    if (window.google && google.accounts && clientId) google.accounts.id.prompt();
+  }
 
-  async function login(url, pin, silent) {
-    state.url = url.trim(); state.pin = pin.trim();
-    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(state.url)) {
-      if (!silent) setMsg($('loginMsg'), 'URLは https://script.google.com/…/exec の形で入れてください', 'ng');
-      return;
-    }
-    $('loginBtn').disabled = true;
-    setMsg($('loginMsg'), '接続中…');
+  async function onCredential(resp) {
+    state.idToken = resp.credential;
+    setMsg($('loginMsg'), '確認中…');
     try {
       const r = await api('auth');
-      localStorage.setItem('iegeek_gas_url', state.url);
-      sessionStorage.setItem('iegeek_pin', state.pin);
+      sessionStorage.setItem('iegeek_idtoken', state.idToken);
+      state.email = r.email; state.role = r.role;
       $('rootLink').href = r.rootUrl;
+      $('whoEmail').textContent = r.email;
+      $('whoRole').textContent = ROLE_LABEL[r.role] || r.role;
+      document.body.classList.toggle('ro', r.role === 'view');
+      document.body.classList.toggle('owner', r.role === 'owner');
+      setMsg($('loginMsg'), '');
       $('setupCard').classList.add('hidden');
+      $('whoBar').classList.remove('hidden');
       $('tabs').classList.remove('hidden');
-      showTab(localStorage.getItem('iegeek_tab') || 'cal');
-      loadRecent();
+      let t = localStorage.getItem('iegeek_tab') || 'cal';
+      if ((t === 'save' && r.role === 'view') || (t === 'members' && r.role !== 'owner')) t = 'cal';
+      showTab(t);
+      if (r.role !== 'view') loadRecent();
     } catch (e) {
-      setMsg($('loginMsg'), e.message, 'ng');
-    } finally {
-      $('loginBtn').disabled = false;
+      if (e.code !== 'login' && e.code !== 'not_member') setMsg($('loginMsg'), e.message, 'ng');
     }
   }
-  $('loginBtn').onclick = () => login($('gasUrl').value, $('pin').value);
-  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
-  $('logoutBtn').onclick = () => { sessionStorage.removeItem('iegeek_pin'); location.reload(); };
-  if ($('gasUrl').value && savedPin) login($('gasUrl').value, savedPin, true);
+
+  async function initLogin() {
+    try {
+      const r = await (await fetch(state.url)).json();
+      clientId = r.clientId || '';
+    } catch (e) {
+      setMsg($('loginMsg'), 'サーバーに接続できません。時間をおいて開き直してください', 'ng'); return;
+    }
+    if (!clientId) { setMsg($('loginMsg'), '管理者がGoogleログインの設定（GOOGLE_CLIENT_ID）をまだ行っていません', 'ng'); return; }
+    await new Promise(ok => { const w = () => (window.google && google.accounts) ? ok() : setTimeout(w, 100); w(); });
+    google.accounts.id.initialize({ client_id: clientId, callback: onCredential, auto_select: true,
+                                    cancel_on_tap_outside: false, itp_support: true });
+    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with',
+                                                 shape: 'pill', locale: 'ja', width: 280 });
+    const saved = sessionStorage.getItem('iegeek_idtoken');
+    if (saved && tokenAlive(saved)) onCredential({ credential: saved });
+    else google.accounts.id.prompt();
+  }
+  function tokenAlive(t) {
+    try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 > Date.now() + 60000; }
+    catch (_) { return false; }
+  }
+  function logout() {
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    sessionStorage.removeItem('iegeek_idtoken');
+    location.reload();
+  }
+  $('logoutBtn').onclick = logout;
+  $('otherBtn').onclick = logout;
+  initLogin();
 
   /* ---------- タブ ---------- */
   function showTab(t) {
@@ -291,7 +368,9 @@
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     $('tab-cal').classList.toggle('hidden', t !== 'cal');
     $('tab-save').classList.toggle('hidden', t !== 'save');
+    $('tab-members').classList.toggle('hidden', t !== 'members');
     if (t === 'cal' && !cal.loadedYm) loadMonth();
+    if (t === 'members') loadMembers();
   }
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -644,6 +723,49 @@
     renderQueue();
     loadRecent();
     cal.loadedYm = ''; // カレンダーを次に開いたとき更新
+  };
+
+  /* ---------- メンバー管理（管理者） ---------- */
+  async function loadMembers() {
+    try {
+      const r = await api('members');
+      $('mList').innerHTML = `<div class="mrow"><span class="em">${esc(r.owner)}</span><span class="badge">管理者</span></div>` +
+        (r.members.length ? r.members.map(m => `
+          <div class="mrow">
+            <span class="em">${esc(m.email)}${m.shared ? '' : '<br><small class="st">フォルダ未共有</small>'}</span>
+            <select data-role="${esc(m.email)}">
+              <option value="view" ${m.role==='view'?'selected':''}>見るだけ</option>
+              <option value="edit" ${m.role==='edit'?'selected':''}>見る＋保存・削除</option>
+            </select>
+            <button class="del" data-rm="${esc(m.email)}" title="許可を外す" aria-label="許可を外す">✕</button>
+          </div>`).join('') : '<div class="st" style="padding-top:8px">まだ誰も追加していません</div>');
+      $('mList').querySelectorAll('[data-role]').forEach(sel => sel.onchange = async () => {
+        try { await api('addMember', { email: sel.dataset.role, role: sel.value }); toast('権限を変更しました'); }
+        catch (e) { alert(e.message); loadMembers(); }
+      });
+      $('mList').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+        if (!confirm(`${b.dataset.rm} の許可を外しますか？\n（監視カメラフォルダの閲覧権限も取り消します）`)) return;
+        try { const r = await api('removeMember', { email: b.dataset.rm }); toast('許可を外しました' + (r.warning || '')); loadMembers(); }
+        catch (e) { alert(e.message); }
+      });
+    } catch (e) {
+      $('mList').innerHTML = `<div class="st ng">${esc(e.message)}</div>`;
+    }
+  }
+  $('mAdd').onclick = async () => {
+    const email = $('mEmail').value.trim();
+    if (!email) return;
+    $('mAdd').disabled = true;
+    try {
+      const r = await api('addMember', { email, role: $('mRole').value });
+      setMsg($('mMsg'), `${r.email} を許可しました${r.warning || ''}`, r.warning ? 'ng' : 'ok');
+      $('mEmail').value = '';
+      loadMembers();
+    } catch (e) {
+      setMsg($('mMsg'), e.message, 'ng');
+    } finally {
+      $('mAdd').disabled = false;
+    }
   };
 
   /* ---------- 最近の保存 ---------- */

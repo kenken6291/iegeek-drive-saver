@@ -75,7 +75,7 @@
 <header>
   <a class="back" href="./">‹ アプリに戻る</a>
   <h1>📖 取扱説明書</h1>
-  <p>ieGeek録画ドライブ保存（v4.1）｜ieGeekカメラの録画をGoogleドライブに集めて、カレンダーで見返すツール</p>
+  <p>ieGeek録画ドライブ保存（v5）｜ieGeekカメラの録画をGoogleドライブに集めて、カレンダーで見返すツール</p>
 </header>
 
 <nav><div class="in">
@@ -112,15 +112,21 @@
 
 <!-- 2 -->
 <section id="s2">
-  <h2><span class="no">2</span>はじめに（接続）</h2>
+  <h2><span class="no">2</span>はじめに（ログイン）</h2>
+  <p>このサイトは、<b>管理者（aksaginuma@gmail.com）が許可したGoogleアカウントだけ</b>が使えます。</p>
   <ol>
     <li>アプリのページを開きます：<code>kenken6291.github.io/iegeek-drive-saver/</code></li>
-    <li>「GASのウェブアプリURL」は最初から入っています。</li>
-    <li><b>PIN</b>（6桁の数字）を入れて「接続する」を押します。</li>
+    <li><b>「Googleでログイン」</b>を押し、許可されたGoogleアカウントを選びます。</li>
+    <li>許可されていないアカウントでは「利用の許可がありません」と表示されます。管理者に、使いたいGoogleアカウントのメールアドレスを伝えて許可してもらってください。</li>
   </ol>
+  <table>
+    <tr><th>権限</th><th>できること</th></tr>
+    <tr><td>管理者</td><td>すべて＋メンバーの追加・削除</td></tr>
+    <tr><td>見る＋保存・削除</td><td>カレンダー・再生・動画の保存・削除</td></tr>
+    <tr><td>見るだけ</td><td>カレンダーと再生だけ（保存・削除のボタンは出ません）</td></tr>
+  </table>
   <div class="tip">スマホのブラウザで「ホーム画面に追加」しておくと、アプリのようにすぐ開けます。</div>
-  <div class="note">PINを5回続けて間違えると、15分間ロックされます。PINは人に見せないでください。</div>
-  <p>接続を終えるときは「保存する」タブの一番下にある「接続を解除」を押します。ブラウザを閉じても自動で解除されます。</p>
+  <p>使い終わったら、画面上部の「ログアウト」を押せます。</p>
 </section>
 
 <!-- 3 -->
@@ -280,8 +286,10 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
 <section id="s9">
   <h2><span class="no">9</span>困ったとき</h2>
   <dl class="faq">
-    <dt>「PINが違います」と出る</dt>
-    <dd>数字を確認してください。5回間違えると15分ロックされます。わからなくなったら管理者がGASのスクリプトプロパティ「PIN」で確認できます。</dd>
+    <dt>「利用の許可がありません」と出る</dt>
+    <dd>そのGoogleアカウントは許可されていません。管理者（aksaginuma@gmail.com）にメールアドレスを伝えて許可してもらうか、「別のGoogleアカウントでログイン」で許可されたアカウントに切り替えてください。</dd>
+    <dt>「ログインの有効期限が切れました」と出る</dt>
+    <dd>ログインは約1時間で切れます。もう一度「Googleでログイン」を押してください。</dd>
     <dt>保存が0%のまま進まない</dt>
     <dd>電波の良い場所で、もう一度「ドライブに保存する」を押してください。続く場合は管理者へ（「10. 管理者向け」）。</dd>
     <dt>カレンダーに出てこない</dt>
@@ -310,10 +318,27 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
     <tr><td><code>rtsp/probe.py</code></td><td>RTSP URLの確認</td></tr>
     <tr><td><code>rtsp/driveup.py</code></td><td>ドライブ送信の共通部品</td></tr>
   </table>
+  <h3>メンバーの管理（管理者だけ）</h3>
+  <ol>
+    <li>管理者のアカウントでログインし、<b>「👥 メンバー」</b>タブを開きます。</li>
+    <li>許可する人のGoogleアカウント（メールアドレス）と「できること」を選び、<b>「許可する」</b>を押します。</li>
+    <li>その人には「監視カメラ」フォルダの<b>閲覧権限</b>が自動で付きます（動画の再生に必要。通知メールは送りません）。</li>
+    <li>許可を外すときは ✕ を押します。フォルダの閲覧権限も取り消されます。</li>
+  </ol>
+  <h3>Googleログインの準備（最初に1回）</h3>
+  <ol>
+    <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud コンソールの「認証情報」</a>を aksaginuma@gmail.com で開く（プロジェクトがなければ作成）</li>
+    <li>「OAuth 同意画面」を「外部」で作成（アプリ名・メールを入力して保存）</li>
+    <li>「認証情報を作成」→「OAuth クライアント ID」→ 種類「ウェブ アプリケーション」</li>
+    <li>「承認済みの JavaScript 生成元」に <code>https://kenken6291.github.io</code> を追加して作成</li>
+    <li>表示された「クライアント ID」（…apps.googleusercontent.com）を、GASのスクリプトプロパティ <code>GOOGLE_CLIENT_ID</code> に貼る</li>
+  </ol>
   <h3>スクリプトプロパティ（GAS →「プロジェクトの設定」）</h3>
   <table>
     <tr><th>名前</th><th>内容</th></tr>
-    <tr><td><code>PIN</code></td><td>ログイン用のPIN。書き換えるとすぐ反映されます</td></tr>
+    <tr><td><code>GOOGLE_CLIENT_ID</code></td><td>GoogleログインのクライアントID（必須）</td></tr>
+    <tr><td><code>MEMBERS</code></td><td>許可したメンバーの一覧（「メンバー」タブで管理。手で編集しない）</td></tr>
+    <tr><td><code>PIN</code></td><td>PC用スクリプト（sdcopy.py・recorder.py）専用のPIN。アップロードだけできます</td></tr>
     <tr><td><code>RETENTION_DAYS</code></td><td>常時録画を残す日数（既定14、0で削除しない）</td></tr>
     <tr><td><code>GEMINI_API_KEY</code></td><td>映像の日時を読み取るGemini APIキー（必須）</td></tr>
     <tr><td><code>GEMINI_MODEL</code></td><td>使うモデル（省略時 gemini-flash-latest）</td></tr>
@@ -329,7 +354,7 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
   <ol>
     <li><code>setup()</code> を実行（トリガーを登録し直します）</li>
     <li>デプロイを管理 → 編集 → バージョン「新バージョン」→ デプロイ（URLは変わりません）</li>
-    <li>URLをブラウザで開き <code>"v":4.1</code> と出るか確認</li>
+    <li>URLをブラウザで開き <code>"v":5</code> と出るか確認</li>
   </ol>
   <h3>エラーの目安</h3>
   <table>
@@ -341,7 +366,7 @@ python sdcopy.py E:\ --pc C:\camrec\sd   ← PCにもコピー</code></pre>
 </section>
 
 </main>
-<footer>ieGeek録画ドライブ保存 v4.1 ｜ kenken6291</footer>
+<footer>ieGeek録画ドライブ保存 v5 ｜ kenken6291</footer>
 <a class="totop" href="#" aria-label="ページの先頭へ">↑</a>
 </body>
 </html>
