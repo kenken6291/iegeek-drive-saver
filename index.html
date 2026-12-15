@@ -93,6 +93,12 @@
   .fl .src{font-size:11px;padding:1px 6px;border-radius:8px;color:#04202a;white-space:nowrap}
   .fl .nm{flex:1;font-size:13px;color:var(--sub);word-break:break-all}
   .more{margin-top:6px}
+  .del{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:10px;background:transparent;
+    border:1px solid #475569;color:var(--ng);font-size:16px;line-height:1}
+  .del:hover{border-color:var(--ng);background:rgba(248,113,113,.1)}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);
+    background:#111827;border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;
+    font-size:14px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 
   /* 再生モーダル */
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:50;display:flex;flex-direction:column;
@@ -205,6 +211,9 @@
       <button class="sub" id="pPrev">‹ 前</button>
       <a class="btn sub" id="pOpen" target="_blank" rel="noopener" style="margin:0">ドライブで開く</a>
       <button class="sub" id="pNext">次 ›</button>
+    </div>
+    <div class="nav">
+      <button class="sub" id="pDel" style="color:var(--ng);border-color:var(--ng)">🗑 この動画を削除</button>
     </div>
     <div class="st" style="text-align:center">再生できないときは、このブラウザでドライブの持ち主のGoogleアカウントにログインしてください</div>
   </div>
@@ -419,9 +428,13 @@
         <span class="src" style="background:${colorOf(x.source)}">${esc(x.source)}</span>
         <span class="nm">${esc(x.name)}${x.saved ? `<br><small>${x.osd ? '📷映像の時刻' : '⏳映像の時刻を読み取り中'}・保存 ${esc(x.saved.slice(5).replace('-', '/'))}</small>` : ''}</span>
         <span class="meta">${fmtSize(x.size)}</span>
+        <button class="del" data-del="${i}" title="削除" aria-label="削除">🗑</button>
       </div>`).join('');
     document.querySelectorAll('#timelines b, #fileList .item').forEach(el =>
       el.onclick = () => openPlayer(Number(el.dataset.i)));
+    document.querySelectorAll('#fileList .del').forEach(b => b.onclick = ev => {
+      ev.stopPropagation(); deleteItem(Number(b.dataset.del));
+    });
   }
 
   /* ---------- 再生 ---------- */
@@ -442,6 +455,41 @@
   $('player').onclick = e => { if (e.target.id === 'player') closePlayer(); };
   $('pPrev').onclick = () => openPlayer(pIdx - 1);
   $('pNext').onclick = () => openPlayer(pIdx + 1);
+  $('pDel').onclick = () => deleteItem(pIdx, true);
+
+  /* ---------- 削除 ---------- */
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  async function deleteItem(i, fromPlayer) {
+    const x = cal.items[i];
+    if (!x) return;
+    const when = `${cal.sel.slice(5).replace('-', '/')} ${x.time.slice(0, 5)}`;
+    if (!confirm(`${when}（${x.source}）の動画を削除しますか？\n\nGoogleドライブのゴミ箱に移ります（30日以内なら復元できます）。`)) return;
+    try {
+      await api('delete', { id: x.id });
+      cal.items.splice(i, 1);
+      toast('🗑 削除しました（ドライブのゴミ箱から30日以内なら復元できます）');
+      if (fromPlayer) {
+        if (cal.items.length) openPlayer(Math.min(i, cal.items.length - 1)); else closePlayer();
+      }
+      // 件数とカレンダーの点を更新
+      const d = cal.data && cal.data.days[cal.sel];
+      if (d && d[x.source]) {
+        if (--d[x.source] <= 0) delete d[x.source];
+        if (!Object.keys(d).length) delete cal.data.days[cal.sel];
+      }
+      renderGrid(cal.data ? cal.data.days : {});
+      if (cal.items.length) renderDay(cal.items);
+      else { $('dayCard').classList.add('hidden'); }
+    } catch (e) {
+      alert('削除できませんでした：' + e.message);
+    }
+  }
   document.addEventListener('keydown', e => {
     if ($('player').classList.contains('hidden')) return;
     if (e.key === 'Escape') closePlayer();

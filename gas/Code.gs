@@ -1,5 +1,5 @@
 /**
- * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v4
+ * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v4.1
  *
  * 役割：
  *  - PIN認証（5回失敗で15分ロック）
@@ -17,6 +17,7 @@
  *          結果は _system/映像時刻.json に記録（動画ファイル自体は一切変更しない）
  *        ・_取り込み/ に置いた動画 → 5分ごとに日付フォルダへ移動（autoSortInbox）
  *  - カレンダー表示用：月ごとの件数（month）、日ごとの一覧（day）
+ *  - 削除（delete）：ゴミ箱へ移動（30日間は復元可）。同期アプリが同じ動画を送り直しても自動でゴミ箱へ
  *  - 「常時録画」で始まるフォルダの古い日付フォルダを自動削除（既定14日。完全削除なのでゴミ箱で容量を食わない）
  *
  * 初回：setup() を1回実行 → ログに PIN とフォルダURL が出る（毎日の自動削除トリガーも登録）
@@ -85,7 +86,7 @@ function setup() {
 
 /* ===== エントリポイント ===== */
 function doGet() {
-  return json_({ ok: true, app: 'iegeek-drive-saver', v: 4 });
+  return json_({ ok: true, app: 'iegeek-drive-saver', v: 4.1 });
 }
 
 function doPost(e) {
@@ -105,6 +106,7 @@ function doPost(e) {
       case 'list': return json_(listRecent_());
       case 'month': return json_(month_(req.ym));
       case 'day':  return json_(day_(req.date));
+      case 'delete': return json_(deleteFile_(req.id));
       default:     return json_({ ok: false, error: '不明な操作です' });
     }
   } catch (err) {
@@ -219,12 +221,14 @@ function looseFiles_() {
   const root = getRootFolder_();
   const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
   const idx = loadOsdIndex_().data;
+  const deleted = idx._deleted || {};
   const out = [];
   const fi = root.getFiles();
   while (fi.hasNext()) {
     const f = fi.next();
     const mime = f.getMimeType();
     if (!/^(video|image)\//.test(mime)) continue;
+    if (deleted[f.getName()]) continue; // 削除済み（同期アプリが送り直したもの）
     const saved = shotFromName_(f.getName()) || f.getDateCreated();
     const rec = idx[f.getId()];
     if (rec && rec.t) {
@@ -330,6 +334,49 @@ function day_(date) {
   return { ok: true, date: date, items: items };
 }
 
+/* ===== 削除（ゴミ箱へ移動） ===== */
+function deleteFile_(id) {
+  if (!id) throw new Error('ファイルが指定されていません');
+  let f;
+  try { f = DriveApp.getFileById(id); } catch (e) { throw new Error('ファイルが見つかりません（すでに削除済みかもしれません）'); }
+  const rootId = getRootFolder_().getId();
+  // 保存先フォルダの中（3階層まで）のファイルだけ削除できる
+  let parent = null, inside = false, depth = 0;
+  let ps = f.getParents();
+  while (ps.hasNext() && depth < 4) {
+    const p = ps.next();
+    if (!parent) parent = p;
+    if (p.getId() === rootId) { inside = true; break; }
+    ps = p.getParents();
+    depth++;
+  }
+  if (!inside) throw new Error('このファイルは削除できません');
+  if (!/^(video|image)\//.test(f.getMimeType())) throw new Error('動画・写真以外は削除できません');
+
+  const tz = Session.getScriptTimeZone() || 'Asia/Tokyo';
+  const cache = CacheService.getScriptCache();
+  const ix = loadOsdIndex_();
+  const rec = ix.data[id];
+  if (rec && rec.t) cache.remove('month_' + rec.t.slice(0, 7));
+  const saved = shotFromName_(f.getName()) || f.getDateCreated();
+  cache.remove('month_' + Utilities.formatDate(saved, tz, 'yyyy-MM'));
+  const m = f.getName().match(/(\d{4})(\d{2})\d{2}_\d{6}/);
+  if (m) cache.remove('month_' + m[1] + '-' + m[2]);
+  if (parent && parent.getName && /^\d{4}-\d{2}-\d{2}$/.test(parent.getName())) {
+    cache.remove('month_' + parent.getName().slice(0, 7));
+  }
+
+  // 同期アプリの送り先（保存先フォルダの直下）なら、送り直されても出さないよう名前を記録
+  if (parent && parent.getId() === rootId) {
+    ix.data._deleted = ix.data._deleted || {};
+    ix.data._deleted[f.getName()] = new Date().toISOString();
+  }
+  delete ix.data[id];
+  saveOsdIndex_(ix);
+  f.setTrashed(true);
+  return { ok: true, name: f.getName() };
+}
+
 /* ===== 映像に写っている日時の読み取り（トリガーで5分ごと） ===== */
 // 記録ファイル _system/映像時刻.json … { ファイルID: { t:'yyyy-MM-dd HH:mm:ss', tries:回数, at:記録日時 } }
 function systemFolder_() {
@@ -367,6 +414,10 @@ function scanVideoTimes() {
       if (Date.now() - started > 4 * 60 * 1000 || done >= 40) break; // 残りは次回
       const f = fi.next();
       if (!/^video\//.test(f.getMimeType())) continue;
+      if ((ix.data._deleted || {})[f.getName()]) { // 削除したのに送り直されたもの
+        try { f.setTrashed(true); } catch (e) {}
+        continue;
+      }
       const id = f.getId();
       const rec = ix.data[id] || { tries: 0 };
       if (rec.t || rec.tries >= 6) continue; // 読み取り済み or 何度やってもダメ
@@ -402,7 +453,7 @@ function scanVideoTimes() {
 // 手動で全部読み直したいとき（記録を消してから実行）
 function resetVideoTimes() {
   const ix = loadOsdIndex_();
-  ix.data = {};
+  ix.data = { _deleted: ix.data._deleted || {} }; // 削除の記録は残す
   saveOsdIndex_(ix);
   Logger.log('記録を消しました。scanVideoTimes を実行してください');
 }
