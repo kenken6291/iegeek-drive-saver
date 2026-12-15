@@ -1,5 +1,5 @@
 /**
- * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v3.1
+ * ieGeek録画ドライブ保存（iegeek-drive-saver）GAS側  v3.2
  *
  * 役割：
  *  - PIN認証（5回失敗で15分ロック）
@@ -21,11 +21,14 @@
  * 変更：スクリプトプロパティ
  *        PIN            … PIN
  *        RETENTION_DAYS … 常時録画を残す日数（0なら削除しない）
- *        FOLDER_ID      … 保存先フォルダのID（自分で作ったフォルダを使うときはここにIDを貼る）
+ *        FOLDER_ID      … 使いません（保存先は下の ROOT_FOLDER_ID で固定）
  */
 
 const PROP = PropertiesService.getScriptProperties();
 const ROOT_FOLDER_NAME = 'ieGeekCam録画';
+// 監視カメラの動画フォルダ（同期アプリの送り先）。ここを保存先として使う
+// https://drive.google.com/drive/folders/1tH6DPo5RCV05DcGN8WeGXLLzFGPmuDdX
+const ROOT_FOLDER_ID = '1tH6DPo5RCV05DcGN8WeGXLLzFGPmuDdX';
 const ALLOWED_ORIGINS = [
   'https://kenken6291.github.io',
   'http://localhost:8080',
@@ -68,7 +71,7 @@ function setup() {
 
 /* ===== エントリポイント ===== */
 function doGet() {
-  return json_({ ok: true, app: 'iegeek-drive-saver', v: 3.1 });
+  return json_({ ok: true, app: 'iegeek-drive-saver', v: 3.2 });
 }
 
 function doPost(e) {
@@ -383,6 +386,10 @@ function cleanupOld() {
 
 /* ===== フォルダ ===== */
 function getRootFolder_() {
+  if (ROOT_FOLDER_ID) {
+    try { return DriveApp.getFolderById(ROOT_FOLDER_ID); }
+    catch (e) { throw new Error('監視カメラフォルダを開けません（ROOT_FOLDER_IDとGASのアカウントを確認）'); }
+  }
   const id = PROP.getProperty('FOLDER_ID');
   if (id) {
     try { return DriveApp.getFolderById(id); } catch (e) { /* 消されていたら作り直す */ }
